@@ -323,11 +323,21 @@
   .pt-header, .pt-workflow, .pt-bar, .pt-status, .pt-meas, .pt-foot { flex-shrink: 0; }
   .pt-header { padding: 10px 14px; margin-bottom: 8px; }
   .pt-workflow, .pt-bar { margin-bottom: 8px; }
-  .pt-stage { flex: 1 1 0; width: 100%; min-height: 180px; max-height: none; overscroll-behavior: contain; }
+  .pt-stage { flex: 1 1 0; width: 100%; min-width: 0; min-height: 260px; max-height: none; overscroll-behavior: contain; }
+  .pt-stage-inner { display: flex; justify-content: center; align-items: flex-start; width: max-content; min-width: 100%; min-height: 100%; }
+  .pt-sheet { position: relative; flex: 0 0 auto; margin: 18px auto; background: #fff; box-shadow: 0 12px 32px rgba(0,0,0,.2); }
+  .pt-sheet canvas { display: block; }
+  .pt-help { flex-shrink: 0; max-height: 34px; overflow: hidden; }
+  .pt-help[open] { max-height: 40vh; overflow: auto; }
+  .pt-help summary { cursor: pointer; font-weight: 650; }
+  .pt-help-content { padding-top: 8px; }
   .pt-status { margin-top: 8px; }
   .pt-foot { margin-top: 8px; }
   .pt-nav-actions { display: flex; align-items: center; gap: 12px; }
   .pt-theme-toggle { border: 1px solid var(--suite-line); border-radius: 8px; padding: 7px 10px; background: var(--suite-panel); color: var(--suite-ink); cursor: pointer; font-size: 12px; font-weight: 650; }
+  html[data-theme="dark"] .pt-logo, html[data-theme="dark"] .pt-nav-logo { background: #273a69; border: 1px solid #425887; border-radius: 10px; padding: 5px 8px; }
+  html[data-theme="dark"] .pt-logo img, html[data-theme="dark"] .pt-nav-logo img { filter: brightness(0) invert(1); }
+  html[data-theme="dark"] .pt-title { color: #eef3ff; }
   :root {
     --color-background-primary: var(--suite-panel); --color-background-secondary: var(--suite-bg);
     --color-background-tertiary: var(--suite-soft); --color-background-info: var(--suite-soft);
@@ -355,7 +365,7 @@
 <script src="shared/theme.js" defer></script>
 </head>
 <body>
-<nav class="suite-nav" aria-label="MELZER ToolSuite"><div class="suite-nav-inner"><a class="suite-nav-brand" href="https://mrk235.github.io/melzer-toolsuite/">← MELZER ToolSuite</a><div class="pt-nav-actions"><button class="pt-theme-toggle" id="theme-toggle" type="button" aria-label="Darstellung: Automatisch" title="Darstellung umschalten"><span aria-hidden="true">◐</span> <span id="theme-label">Auto</span></button><img src="shared/melzer-logo.png" alt="MELZER" height="32"></div></div></nav>
+<nav class="suite-nav" aria-label="MELZER ToolSuite"><div class="suite-nav-inner"><a class="suite-nav-brand" href="https://mrk235.github.io/melzer-toolsuite/">← MELZER ToolSuite</a><div class="pt-nav-actions"><label for="theme-select">Design <select class="pt-theme-toggle" id="theme-select" aria-label="Darstellung wählen"><option value="auto">Automatisch</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></label><span class="pt-nav-logo"><img src="shared/melzer-logo.png" alt="MELZER" height="32"></span></div></div></nav>
 <div class="page">
   <h1 class="sr-only">PDF Plan-Messwerkzeug für PDF und DXF</h1>
 
@@ -430,8 +440,10 @@
 
   <div class="pt-stage" id="pt-stage">
     <div class="pt-stage-inner" id="pt-inner">
-      <canvas id="pt-pdf"></canvas>
-      <canvas id="pt-overlay"></canvas>
+      <div class="pt-sheet" id="pt-sheet">
+        <canvas id="pt-pdf"></canvas>
+        <canvas id="pt-overlay"></canvas>
+      </div>
     </div>
     <div class="pt-empty" id="pt-empty">
       <div class="pt-empty-icon">
@@ -461,11 +473,12 @@
     </div>
   </div>
 
-  <div class="pt-help">
-    <strong>Kurzanleitung</strong> · Für PDF: zuerst an einer bekannten Strecke (z.B. eingetragene Bemaßung) <strong>kalibrieren</strong>, dann messen. DXF übernimmt den Maßstab automatisch aus dem Header; Einheit oben bei Bedarf umstellen.
+  <details class="pt-help">
+    <summary>Kurzanleitung</summary><div class="pt-help-content">Für PDF: zuerst an einer bekannten Strecke (z.B. eingetragene Bemaßung) <strong>kalibrieren</strong>, dann messen. DXF übernimmt den Maßstab automatisch aus dem Header; Einheit oben bei Bedarf umstellen.
     &nbsp;<strong>Tastatur</strong>: <kbd>Esc</kbd> beendet den aktuellen Modus, <kbd>Strg</kbd>+<kbd>Z</kbd> nimmt die letzte Messung zurück.
     &nbsp;<strong>DXF-Grenzen</strong>: SPLINE, HATCH und TEXT/MTEXT werden nicht dargestellt — Linien, Polylinien (inkl. Bulge), Kreise, Bögen, Ellipsen, Punkte und Blöcke (INSERT) werden unterstützt.
-  </div>
+    </div>
+  </details>
 
   <div class="pt-foot">
     <span>Erstellt von M. Herzberg</span>
@@ -490,7 +503,7 @@
     const $ = id => document.getElementById(id);
     const pdfCanvas = $('pt-pdf'), overlay = $('pt-overlay');
     const ctx = pdfCanvas.getContext('2d'), octx = overlay.getContext('2d');
-    const stage = $('pt-stage'), emptyEl = $('pt-empty');
+    const stage = $('pt-stage'), sheet = $('pt-sheet'), emptyEl = $('pt-empty');
     const msgEl = $('pt-msg'), dotEl = $('pt-dot');
     const scaleTxt = $('pt-scale-txt'), scaleChip = $('pt-scale');
     const pageEl = $('pt-page'), zoomEl = $('pt-zoom');
@@ -582,11 +595,15 @@
       if (renderTask) { try { renderTask.cancel(); } catch(e){} }
       const page = await pdfDoc.getPage(currentPage);
       viewport = page.getViewport({scale: zoom});
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      pdfCanvas.width = Math.ceil(viewport.width * pixelRatio);
+      pdfCanvas.height = Math.ceil(viewport.height * pixelRatio);
+      overlay.width = Math.ceil(viewport.width);
+      overlay.height = Math.ceil(viewport.height);
       for (const c of [pdfCanvas, overlay]) {
-        c.width = viewport.width; c.height = viewport.height;
         c.style.width = viewport.width + 'px'; c.style.height = viewport.height + 'px';
       }
-      renderTask = page.render({canvasContext: ctx, viewport});
+      renderTask = page.render({canvasContext: ctx, viewport, transform: [pixelRatio, 0, 0, pixelRatio, 0, 0]});
       try { await renderTask.promise; } catch(e){}
       redraw();
     }
@@ -791,8 +808,8 @@
       if (!dxfBounds) return;
       const w = dxfBounds.maxX - dxfBounds.minX;
       const h = dxfBounds.maxY - dxfBounds.minY;
-      const targetW = Math.max(100, stage.clientWidth - 24);
-      const targetH = Math.max(180, stage.clientHeight - 24);
+      const targetW = Math.max(100, stage.clientWidth - 56);
+      const targetH = Math.max(180, stage.clientHeight - 56);
       const pxW = targetW / w, pxH = targetH / h;
       dxfBasePx = Math.min(pxW, pxH);
       zoom = 1.0;
@@ -1012,7 +1029,7 @@
       if (fileType === 'pdf' && pdfDoc) {
         const page = await pdfDoc.getPage(currentPage);
         const base = page.getViewport({scale:1});
-        const target = Math.max(100, stage.clientWidth - 24);
+        const target = Math.max(100, stage.clientWidth - 56);
         zoom = Math.max(0.2, Math.min(target/base.width, 4));
         await renderPdfPage();
       } else if (fileType === 'dxf') {
@@ -1032,14 +1049,14 @@
       const oldZoom = zoom;
       const nextZoom = Math.max(0.2, Math.min(8, oldZoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
       if (nextZoom === oldZoom) return;
-      const rect = stage.getBoundingClientRect();
-      const pointerX = e.clientX - rect.left, pointerY = e.clientY - rect.top;
-      const anchorX = stage.scrollLeft + pointerX, anchorY = stage.scrollTop + pointerY;
+      const before = sheet.getBoundingClientRect();
+      const anchorX = (e.clientX - before.left) / oldZoom;
+      const anchorY = (e.clientY - before.top) / oldZoom;
       zoom = nextZoom;
       await renderCurrent();
-      const factor = nextZoom / oldZoom;
-      stage.scrollLeft = anchorX * factor - pointerX;
-      stage.scrollTop = anchorY * factor - pointerY;
+      const after = sheet.getBoundingClientRect();
+      stage.scrollLeft += anchorX * nextZoom - (e.clientX - after.left);
+      stage.scrollTop += anchorY * nextZoom - (e.clientY - after.top);
     }, {passive: false});
     b.fit.onclick = fitToWidth;
     b.cal.onclick = () => setMode(mode === 'calibrate' ? 'idle' : 'calibrate');
