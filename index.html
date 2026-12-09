@@ -6,6 +6,8 @@
 <title>MELZER PDF Plan-Messwerkzeug · PDF & DXF ausmessen</title>
 <meta name="description" content="PDF- und DXF-Pläne im MELZER Plan-Messwerkzeug kalibrieren und maßstabsgetreu ausmessen.">
 <meta name="author" content="M. Herzberg">
+<meta name="theme-color" id="theme-color" content="#273a69">
+<script src="shared/theme-init.js"></script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23185fa5' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 3 3 21'/%3E%3Cpath d='m7 7 3-3'/%3E%3Cpath d='m11 11 3-3'/%3E%3Cpath d='m15 15 3-3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="shared/suite.css">
 <style>
@@ -315,10 +317,45 @@
       --stage-bg: #f7f8fa;
     }
   }
+  html, body { width: 100%; height: 100%; }
+  body { min-height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  .page { width: 100%; max-width: none; height: calc(100dvh - 66px); min-height: 0; margin: 0; padding: 12px 16px 14px; display: flex; flex-direction: column; }
+  .pt-header, .pt-workflow, .pt-bar, .pt-status, .pt-meas, .pt-foot { flex-shrink: 0; }
+  .pt-header { padding: 10px 14px; margin-bottom: 8px; }
+  .pt-workflow, .pt-bar { margin-bottom: 8px; }
+  .pt-stage { flex: 1 1 0; width: 100%; min-height: 180px; max-height: none; overscroll-behavior: contain; }
+  .pt-status { margin-top: 8px; }
+  .pt-foot { margin-top: 8px; }
+  .pt-nav-actions { display: flex; align-items: center; gap: 12px; }
+  .pt-theme-toggle { border: 1px solid var(--suite-line); border-radius: 8px; padding: 7px 10px; background: var(--suite-panel); color: var(--suite-ink); cursor: pointer; font-size: 12px; font-weight: 650; }
+  :root {
+    --color-background-primary: var(--suite-panel); --color-background-secondary: var(--suite-bg);
+    --color-background-tertiary: var(--suite-soft); --color-background-info: var(--suite-soft);
+    --color-text-primary: var(--suite-ink); --color-text-secondary: var(--suite-muted);
+    --color-text-tertiary: #9299a5; --color-text-info: #273a69; --color-text-success: #147258;
+    --color-border-tertiary: var(--suite-line); --color-border-secondary: #cfd4dc;
+    --color-border-info: rgba(39,58,105,.35); --page-bg: var(--suite-bg); --stage-bg: #f7f8fa;
+  }
+  html[data-theme="dark"] {
+    --color-background-primary: #202632; --color-background-secondary: #252e3b;
+    --color-background-tertiary: #303b4b; --color-background-info: #2a3545;
+    --color-text-primary: #e4e8ef; --color-text-secondary: #a7b0be; --color-text-tertiary: #818c9b;
+    --color-text-info: #a8c0f1; --color-text-success: #70c4a4;
+    --color-border-tertiary: #353f4d; --color-border-secondary: #4a5667;
+    --color-border-info: rgba(157,181,236,.4); --page-bg: #171b23; --stage-bg: #111720;
+  }
+  @media (max-width: 760px) {
+    body { height: auto; min-height: 100dvh; overflow: auto; }
+    .page { height: auto; min-height: calc(100dvh - 66px); padding: 10px 12px 16px; }
+    .pt-stage { flex: none; height: min(62vh, 620px); min-height: 260px; }
+    .pt-logo img { height: 40px; }
+    .pt-nav-actions { gap: 7px; }
+  }
 </style>
+<script src="shared/theme.js" defer></script>
 </head>
 <body>
-<nav class="suite-nav" aria-label="MELZER ToolSuite"><div class="suite-nav-inner"><a class="suite-nav-brand" href="https://mrk235.github.io/melzer-toolsuite/">← MELZER ToolSuite</a></div></nav>
+<nav class="suite-nav" aria-label="MELZER ToolSuite"><div class="suite-nav-inner"><a class="suite-nav-brand" href="https://mrk235.github.io/melzer-toolsuite/">← MELZER ToolSuite</a><div class="pt-nav-actions"><button class="pt-theme-toggle" id="theme-toggle" type="button" aria-label="Darstellung: Automatisch" title="Darstellung umschalten"><span aria-hidden="true">◐</span> <span id="theme-label">Auto</span></button><img src="shared/melzer-logo.png" alt="MELZER" height="32"></div></div></nav>
 <div class="page">
   <h1 class="sr-only">PDF Plan-Messwerkzeug für PDF und DXF</h1>
 
@@ -754,8 +791,8 @@
       if (!dxfBounds) return;
       const w = dxfBounds.maxX - dxfBounds.minX;
       const h = dxfBounds.maxY - dxfBounds.minY;
-      const targetW = Math.max(400, stage.clientWidth - 24);
-      const targetH = 620;
+      const targetW = Math.max(100, stage.clientWidth - 24);
+      const targetH = Math.max(180, stage.clientHeight - 24);
       const pxW = targetW / w, pxH = targetH / h;
       dxfBasePx = Math.min(pxW, pxH);
       zoom = 1.0;
@@ -975,7 +1012,7 @@
       if (fileType === 'pdf' && pdfDoc) {
         const page = await pdfDoc.getPage(currentPage);
         const base = page.getViewport({scale:1});
-        const target = Math.max(400, stage.clientWidth - 24);
+        const target = Math.max(100, stage.clientWidth - 24);
         zoom = Math.max(0.2, Math.min(target/base.width, 4));
         await renderPdfPage();
       } else if (fileType === 'dxf') {
@@ -989,6 +1026,21 @@
     b.next.onclick = async () => { if (pdfDoc && currentPage < pdfDoc.numPages) { currentPage++; await renderCurrent(); } };
     b.zin.onclick = async () => { zoom = Math.min(zoom*1.25, 8); await renderCurrent(); };
     b.zout.onclick = async () => { zoom = Math.max(zoom/1.25, 0.2); await renderCurrent(); };
+    stage.addEventListener('wheel', async e => {
+      if (!fileType) return;
+      e.preventDefault();
+      const oldZoom = zoom;
+      const nextZoom = Math.max(0.2, Math.min(8, oldZoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+      if (nextZoom === oldZoom) return;
+      const rect = stage.getBoundingClientRect();
+      const pointerX = e.clientX - rect.left, pointerY = e.clientY - rect.top;
+      const anchorX = stage.scrollLeft + pointerX, anchorY = stage.scrollTop + pointerY;
+      zoom = nextZoom;
+      await renderCurrent();
+      const factor = nextZoom / oldZoom;
+      stage.scrollLeft = anchorX * factor - pointerX;
+      stage.scrollTop = anchorY * factor - pointerY;
+    }, {passive: false});
     b.fit.onclick = fitToWidth;
     b.cal.onclick = () => setMode(mode === 'calibrate' ? 'idle' : 'calibrate');
     b.meas.onclick = () => setMode(mode === 'measure' ? 'idle' : 'measure');
