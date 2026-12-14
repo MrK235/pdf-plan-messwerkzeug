@@ -2,14 +2,15 @@
 
 Die veröffentlichte Anwendung ist unter <https://mrk235.github.io/pdf-plan-messwerkzeug/> erreichbar. Die vorherige Version bleibt unter <https://mrk235.github.io/pdf-plan-messwerkzeug/legacy.html> verfügbar.
 
-## Lokal starten
+## Lokal verwenden
 
-1. `start-local.cmd` doppelklicken. Das Fenster während der Nutzung geöffnet lassen.
-2. Im Browser `http://127.0.0.1:8765/` öffnen.
+`standalone.html` doppelklicken. Die Datei enthält PDF.js, den PDF-Worker und das Logo; ein lokaler Server und Node.js sind nicht erforderlich. PDF- und DXF-Dateien werden nur im Browser verarbeitet.
 
-Alternativ im Projektordner `node serve.mjs` ausführen und dieselbe Adresse öffnen. Node.js muss lokal installiert sein. Der Server lauscht nur auf `127.0.0.1`; PDF.js und sein Worker liegen unter `vendor/` und werden ohne Internet geladen. PDF- und DXF-Dateien bleiben im Browser und werden nicht an einen Server hochgeladen.
+## PWA und Offline-Betrieb
 
-Die Lizenz der lokal mitgelieferten PDF.js-Dateien liegt unter `vendor/LICENSE`.
+Die GitHub-Pages-Version unter <https://mrk235.github.io/pdf-plan-messwerkzeug/> lässt sich über das Browsermenü installieren. Nach dem ersten Laden ist die App-Shell offline verfügbar. Die lokale HTML-Datei läuft direkt per Doppelklick.
+
+Die Lizenz der eingebetteten PDF.js-Dateien liegt unter `vendor/LICENSE`.
 
 ## Bedienung
 

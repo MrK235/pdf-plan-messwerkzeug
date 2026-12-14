@@ -1,13 +1,9 @@
-# MELZER Plan-Messwerkzeug v0.1.0
+# MELZER Plan-Messwerkzeug v0.2.0
 
-Erste Veröffentlichung des überarbeiteten PDF- und DXF-Messwerkzeugs.
+Das Plan-Messwerkzeug ist jetzt als eigenständige HTML-Datei und als installierbare PWA verfügbar.
 
-- Pläne lokal im Browser öffnen oder per Drag and Drop ablegen.
-- Maßstab über eine bekannte Strecke kalibrieren.
-- Einzelstrecken und Verläufe über mehrere Eckpunkte messen; Abschnitte und Summe in der Messliste anzeigen und als CSV exportieren.
-- PDF-Ansicht nach Zoom und Verschieben im sichtbaren Ausschnitt scharf neu rendern.
-- Helle, dunkle und automatische Darstellung im Stil des MELZER F-Gase Navigators.
-- PDF.js samt Worker lokal mitliefern; Start ohne Internet über `start-local.cmd` und Node.js.
-- Vorherige Version unter `legacy.html` erreichbar lassen.
-
-Bekannte Grenzen: Der DXF-Importer unterstützt derzeit LINE, LWPOLYLINE, POLYLINE, CIRCLE und ARC. Messungen und Kalibrierung werden beim Wechsel einer PDF-Seite noch zurückgesetzt.
+- `standalone.html` enthält PDF.js, den PDF-Worker und das Logo. Lokal per Doppelklick ohne Server, Node.js oder Internet verwendbar.
+- GitHub-Pages-Version mit Manifest, Service Worker und Offline-App-Shell.
+- Installationsicons in 192 × 192 und 512 × 512 Pixeln.
+- Lokalen Node-Server und Kommandozeilen-Startdateien entfernt.
+- PDF- und DXF-Dateien bleiben im Browser und werden nicht hochgeladen.
