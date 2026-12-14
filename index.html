@@ -1,1104 +1,121 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MELZER PDF Plan-Messwerkzeug · PDF & DXF ausmessen</title>
-<meta name="description" content="PDF- und DXF-Pläne im MELZER Plan-Messwerkzeug kalibrieren und maßstabsgetreu ausmessen.">
-<meta name="author" content="M. Herzberg">
-<meta name="theme-color" id="theme-color" content="#273a69">
-<script src="shared/theme-init.js"></script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23185fa5' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 3 3 21'/%3E%3Cpath d='m7 7 3-3'/%3E%3Cpath d='m11 11 3-3'/%3E%3Cpath d='m15 15 3-3'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="shared/suite.css">
-<style>
-  :root {
-    --color-background-primary: #ffffff;
-    --color-background-secondary: #f4f4f1;
-    --color-background-tertiary: #e9e9e5;
-    --color-background-info: #e6f1fb;
-    --color-background-success: #eaf5ee;
-    --color-background-warning: #faf2e3;
-    --color-background-danger: #fceeee;
-    --color-text-primary: #1a1a1a;
-    --color-text-secondary: #5a5a57;
-    --color-text-tertiary: #8a8a87;
-    --color-text-info: #185fa5;
-    --color-text-success: #0f6e56;
-    --color-text-warning: #854f0b;
-    --color-text-danger: #a32d2d;
-    --color-border-tertiary: rgba(0,0,0,0.08);
-    --color-border-secondary: rgba(0,0,0,0.16);
-    --color-border-info: rgba(24,95,165,0.35);
-    --color-border-success: rgba(15,110,86,0.35);
-    --color-border-warning: rgba(133,79,11,0.35);
-    --color-border-danger: rgba(163,45,45,0.35);
-    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --border-radius-md: 8px;
-    --border-radius-lg: 12px;
-    --page-bg: #fafaf7;
-    --stage-bg: #f7f7f5;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --color-background-primary: #1f1f1d;
-      --color-background-secondary: #2a2a28;
-      --color-background-tertiary: #35352f;
-      --color-background-info: #0f2a48;
-      --color-background-success: #0d2b23;
-      --color-background-warning: #3a2d0a;
-      --color-background-danger: #3b1a1a;
-      --color-text-primary: #f0efea;
-      --color-text-secondary: #b0afa8;
-      --color-text-tertiary: #7f7f78;
-      --color-text-info: #85b7eb;
-      --color-text-success: #5dcaa5;
-      --color-text-warning: #ef9f27;
-      --color-text-danger: #f09595;
-      --color-border-tertiary: rgba(255,255,255,0.1);
-      --color-border-secondary: rgba(255,255,255,0.18);
-      --color-border-info: rgba(133,183,235,0.35);
-      --color-border-success: rgba(93,202,165,0.35);
-      --color-border-warning: rgba(239,159,39,0.35);
-      --color-border-danger: rgba(240,149,149,0.35);
-      --page-bg: #171715;
-      --stage-bg: #f7f7f5;
-    }
-  }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0; padding: 0;
-    font-family: var(--font-sans);
-    color: var(--color-text-primary);
-    background: var(--page-bg);
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
-  .page {
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: 20px 24px 40px;
-  }
-  input, select, button { font-family: inherit; color: inherit; }
-  .sr-only {
-    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-    overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
-  }
-  .pt-header {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 14px 16px; background: var(--color-background-primary);
-    border: 0.5px solid var(--color-border-tertiary);
-    border-radius: var(--border-radius-lg); margin-bottom: 10px;
-  }
-  .pt-brand { display: flex; align-items: center; gap: 10px; }
-  .pt-logo {
-    width: 32px; height: 32px; border-radius: var(--border-radius-md);
-    background: var(--color-background-info); color: var(--color-text-info);
-    display: flex; align-items: center; justify-content: center;
-  }
-  .pt-title { font-size: 15px; font-weight: 500; margin: 0; line-height: 1.2; }
-  .pt-subtitle { font-size: 12px; color: var(--color-text-secondary); margin: 2px 0 0; }
-  .pt-version {
-    font-size: 11px; color: var(--color-text-secondary);
-    padding: 4px 10px; background: var(--color-background-tertiary);
-    border-radius: var(--border-radius-md); font-variant-numeric: tabular-nums;
-  }
-  .pt-workflow {
-    display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
-    padding: 10px 14px; background: var(--color-background-secondary);
-    border-radius: var(--border-radius-lg); flex-wrap: wrap;
-  }
-  .pt-step {
-    display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px;
-    border-radius: 20px; font-size: 12px; color: var(--color-text-secondary);
-  }
-  .pt-step-num {
-    width: 20px; height: 20px; border-radius: 50%;
-    background: var(--color-background-primary); color: var(--color-text-secondary);
-    border: 0.5px solid var(--color-border-tertiary);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 11px; font-weight: 500;
-  }
-  .pt-step.done { color: var(--color-text-success); }
-  .pt-step.done .pt-step-num {
-    background: var(--color-background-success); color: var(--color-text-success);
-    border-color: var(--color-border-success);
-  }
-  .pt-step.active { color: var(--color-text-info); font-weight: 500; }
-  .pt-step.active .pt-step-num {
-    background: var(--color-background-info); color: var(--color-text-info);
-    border-color: var(--color-border-info);
-  }
-  .pt-step-arrow { color: var(--color-text-tertiary); font-size: 12px; }
-  .pt-bar {
-    display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
-    padding: 8px 10px; background: var(--color-background-secondary);
-    border-radius: var(--border-radius-lg); margin-bottom: 8px;
-  }
-  .pt-btn {
-    padding: 6px 11px; font-size: 13px; border-radius: var(--border-radius-md);
-    border: 0.5px solid var(--color-border-tertiary);
-    background: var(--color-background-primary); color: var(--color-text-primary);
-    cursor: pointer; font-weight: 400;
-    display: inline-flex; align-items: center; gap: 5px;
-    transition: background 0.12s, transform 0.08s;
-  }
-  .pt-btn:hover:not(:disabled) { background: var(--color-background-tertiary); }
-  .pt-btn:active:not(:disabled) { transform: scale(0.98); }
-  .pt-btn.active {
-    background: var(--color-background-info); color: var(--color-text-info);
-    border-color: var(--color-border-info);
-  }
-  .pt-btn.primary {
-    background: var(--color-text-primary); color: var(--color-background-primary);
-    border-color: var(--color-text-primary);
-  }
-  .pt-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-  .pt-icon { width: 14px; height: 14px; display: inline-block; }
-  .pt-sep { width: 1px; height: 20px; background: var(--color-border-tertiary); margin: 0 2px; }
-  .pt-unit-sel {
-    padding: 5px 8px; font-size: 12px;
-    border: 0.5px solid var(--color-border-tertiary);
-    border-radius: var(--border-radius-md);
-    background: var(--color-background-primary); color: var(--color-text-primary);
-    cursor: pointer;
-  }
-  .pt-stage {
-    position: relative; overflow: auto; max-height: 680px; min-height: 360px;
-    border: 0.5px solid var(--color-border-tertiary);
-    border-radius: var(--border-radius-lg); background: var(--stage-bg);
-  }
-  .pt-stage.drop { border: 1.5px dashed var(--color-border-info); background: var(--color-background-info); }
-  .pt-stage-inner { position: relative; display: inline-block; min-width: 100%; min-height: 100%; }
-  #pt-pdf, #pt-overlay { display: block; }
-  #pt-overlay { position: absolute; top: 0; left: 0; cursor: default; }
-  .pt-empty {
-    position: absolute; inset: 0; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 14px; padding: 20px;
-    text-align: center; pointer-events: none;
-  }
-  .pt-empty-icon {
-    width: 56px; height: 56px; border-radius: var(--border-radius-lg);
-    background: var(--color-background-primary); color: var(--color-text-secondary);
-    border: 0.5px dashed var(--color-border-secondary);
-    display: flex; align-items: center; justify-content: center;
-  }
-  .pt-empty-title { font-size: 15px; font-weight: 500; color: var(--color-text-primary); margin: 0; }
-  .pt-empty-hint { font-size: 13px; color: var(--color-text-secondary); margin: 0; max-width: 380px; line-height: 1.5; }
-  .pt-empty-fmt { display: flex; gap: 6px; margin-top: 2px; }
-  .pt-empty-fmt span {
-    font-size: 11px; padding: 3px 8px; border-radius: var(--border-radius-md);
-    background: var(--color-background-secondary); color: var(--color-text-secondary);
-    font-weight: 500;
-  }
-  .pt-empty-btn { pointer-events: auto; margin-top: 4px; }
-  .pt-status {
-    margin-top: 8px; padding: 10px 14px; font-size: 13px; min-height: 20px;
-    color: var(--color-text-secondary); background: var(--color-background-secondary);
-    border-radius: var(--border-radius-lg); line-height: 1.5;
-    display: flex; align-items: center; gap: 8px;
-  }
-  .pt-status b { color: var(--color-text-primary); font-weight: 500; }
-  .pt-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-text-tertiary); flex-shrink: 0; }
-  .pt-status-dot.active { background: var(--color-text-info); }
-  .pt-status-dot.ok { background: var(--color-text-success); }
-  .pt-status-dot.warn { background: var(--color-text-warning); }
-  .pt-chip {
-    padding: 4px 10px; font-size: 12px; white-space: nowrap;
-    background: var(--color-background-primary);
-    border: 0.5px solid var(--color-border-tertiary);
-    border-radius: var(--border-radius-md); color: var(--color-text-secondary);
-    display: inline-flex; align-items: center; gap: 5px;
-  }
-  .pt-chip.ok {
-    background: var(--color-background-success); color: var(--color-text-success);
-    border-color: var(--color-border-success);
-  }
-  .pt-chip-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  .pt-cal-in {
-    padding: 5px 8px; font-size: 13px; width: 90px;
-    border: 0.5px solid var(--color-border-secondary);
-    border-radius: var(--border-radius-md);
-    background: var(--color-background-primary); color: var(--color-text-primary);
-  }
-  .pt-meas {
-    margin-top: 10px; background: var(--color-background-primary);
-    border: 0.5px solid var(--color-border-tertiary);
-    border-radius: var(--border-radius-lg); overflow: hidden;
-  }
-  .pt-meas-head {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 10px 14px; background: var(--color-background-secondary);
-    border-bottom: 0.5px solid var(--color-border-tertiary);
-  }
-  .pt-meas-title { font-size: 13px; font-weight: 500; }
-  .pt-meas-body { padding: 4px 0; max-height: 320px; overflow-y: auto; }
-  .pt-m {
-    display: grid; grid-template-columns: 28px 1fr auto auto 28px;
-    align-items: center; gap: 10px; padding: 8px 14px; font-size: 13px;
-    border-bottom: 0.5px solid var(--color-border-tertiary);
-  }
-  .pt-m:last-child { border-bottom: none; }
-  .pt-m-num { color: var(--color-text-tertiary); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .pt-m-label { color: var(--color-text-secondary); font-size: 12px; }
-  .pt-m-angle { color: var(--color-text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .pt-m-val { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
-  .pt-m-del {
-    border: none; background: none; color: var(--color-text-tertiary);
-    cursor: pointer; padding: 4px; border-radius: 4px;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .pt-m-del:hover { background: var(--color-background-tertiary); color: var(--color-text-danger); }
-  .pt-meas-foot {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 10px 14px; background: var(--color-background-secondary);
-    border-top: 0.5px solid var(--color-border-tertiary); font-size: 13px;
-  }
-  .pt-meas-sum { font-weight: 500; font-variant-numeric: tabular-nums; }
-  .pt-foot {
-    margin-top: 14px; padding: 10px 4px;
-    font-size: 11px; color: var(--color-text-tertiary);
-    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
-    border-top: 0.5px solid var(--color-border-tertiary);
-  }
-  .pt-help {
-    margin-top: 10px; padding: 12px 16px;
-    background: var(--color-background-primary);
-    border: 0.5px solid var(--color-border-tertiary);
-    border-radius: var(--border-radius-lg);
-    font-size: 12px; color: var(--color-text-secondary); line-height: 1.6;
-  }
-  .pt-help strong { color: var(--color-text-primary); font-weight: 500; }
-  .pt-help kbd {
-    display: inline-block; padding: 1px 6px; font-size: 11px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    background: var(--color-background-tertiary); color: var(--color-text-primary);
-    border-radius: 4px; border: 0.5px solid var(--color-border-tertiary);
-  }
-  :root {
-    --color-background-primary: #fff;
-    --color-background-secondary: #f5f6f8;
-    --color-background-tertiary: #eef2f8;
-    --color-background-info: #eef2f8;
-    --color-text-primary: #4f5054;
-    --color-text-secondary: #74767b;
-    --color-text-tertiary: #92949a;
-    --color-text-info: #273a69;
-    --color-text-success: #147258;
-    --color-border-tertiary: #e1e3e7;
-    --color-border-secondary: #cfd4dc;
-    --color-border-info: rgba(39,58,105,.35);
-    --page-bg: #f5f6f8;
-    --stage-bg: #f7f8fa;
-    --border-radius-md: 7px;
-    --border-radius-lg: 12px;
-  }
-  .pt-header { border-top: 4px solid #273a69; border-radius: 12px; box-shadow: 0 10px 30px rgba(28,43,80,.05); }
-  .pt-logo { width: auto; height: auto; background: transparent; }
-  .pt-logo img { display: block; width: auto; height: 48px; max-width: min(45vw, 260px); object-fit: contain; }
-  .pt-title { color: #1c2b50; font-size: 20px; font-weight: 700; }
-  .pt-subtitle { font-size: 12px; }
-  .pt-btn.primary { background: #273a69; border-color: #273a69; }
-  .pt-btn.primary:hover:not(:disabled) { background: #1c2b50; }
-  .pt-step.active { color: #273a69; }
-  .pt-step.active .pt-step-num { background: #eef2f8; color: #273a69; border-color: rgba(39,58,105,.35); }
-  .pt-stage, .pt-workflow, .pt-bar, .pt-status, .pt-meas { border-radius: 12px; }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --color-background-primary: #fff;
-      --color-background-secondary: #f5f6f8;
-      --color-background-tertiary: #eef2f8;
-      --color-background-info: #eef2f8;
-      --color-text-primary: #4f5054;
-      --color-text-secondary: #74767b;
-      --color-text-tertiary: #92949a;
-      --color-text-info: #273a69;
-      --color-text-success: #147258;
-      --page-bg: #f5f6f8;
-      --stage-bg: #f7f8fa;
-    }
-  }
-  html, body { width: 100%; height: 100%; }
-  body { min-height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
-  .page { width: 100%; max-width: none; height: calc(100dvh - 66px); min-height: 0; margin: 0; padding: 12px 16px 14px; display: flex; flex-direction: column; }
-  .pt-header, .pt-workflow, .pt-bar, .pt-status, .pt-meas, .pt-foot { flex-shrink: 0; }
-  .pt-header { padding: 10px 14px; margin-bottom: 8px; }
-  .pt-workflow, .pt-bar { margin-bottom: 8px; }
-  .pt-stage { flex: 1 1 0; width: 100%; min-width: 0; min-height: 260px; max-height: none; overscroll-behavior: contain; }
-  .pt-stage-inner { display: flex; justify-content: center; align-items: flex-start; width: max-content; min-width: 100%; min-height: 100%; }
-  .pt-sheet { position: relative; flex: 0 0 auto; margin: 18px auto; background: #fff; box-shadow: 0 12px 32px rgba(0,0,0,.2); }
-  .pt-sheet canvas { display: block; }
-  .pt-help { flex-shrink: 0; max-height: 34px; overflow: hidden; }
-  .pt-help[open] { max-height: 40vh; overflow: auto; }
-  .pt-help summary { cursor: pointer; font-weight: 650; }
-  .pt-help-content { padding-top: 8px; }
-  .pt-status { margin-top: 8px; }
-  .pt-foot { margin-top: 8px; }
-  .pt-nav-actions { display: flex; align-items: center; gap: 12px; }
-  .pt-theme-toggle { border: 1px solid var(--suite-line); border-radius: 8px; padding: 7px 10px; background: var(--suite-panel); color: var(--suite-ink); cursor: pointer; font-size: 12px; font-weight: 650; }
-  html[data-theme="dark"] .pt-logo, html[data-theme="dark"] .pt-nav-logo { background: #273a69; border: 1px solid #425887; border-radius: 10px; padding: 5px 8px; }
-  html[data-theme="dark"] .pt-logo img, html[data-theme="dark"] .pt-nav-logo img { filter: brightness(0) invert(1); }
-  html[data-theme="dark"] .pt-title { color: #eef3ff; }
-  :root {
-    --color-background-primary: var(--suite-panel); --color-background-secondary: var(--suite-bg);
-    --color-background-tertiary: var(--suite-soft); --color-background-info: var(--suite-soft);
-    --color-text-primary: var(--suite-ink); --color-text-secondary: var(--suite-muted);
-    --color-text-tertiary: #9299a5; --color-text-info: #273a69; --color-text-success: #147258;
-    --color-border-tertiary: var(--suite-line); --color-border-secondary: #cfd4dc;
-    --color-border-info: rgba(39,58,105,.35); --page-bg: var(--suite-bg); --stage-bg: #f7f8fa;
-  }
-  html[data-theme="dark"] {
-    --color-background-primary: #202632; --color-background-secondary: #252e3b;
-    --color-background-tertiary: #303b4b; --color-background-info: #2a3545;
-    --color-text-primary: #e4e8ef; --color-text-secondary: #a7b0be; --color-text-tertiary: #818c9b;
-    --color-text-info: #a8c0f1; --color-text-success: #70c4a4;
-    --color-border-tertiary: #353f4d; --color-border-secondary: #4a5667;
-    --color-border-info: rgba(157,181,236,.4); --page-bg: #171b23; --stage-bg: #111720;
-  }
-  @media (max-width: 760px) {
-    body { height: auto; min-height: 100dvh; overflow: auto; }
-    .page { height: auto; min-height: calc(100dvh - 66px); padding: 10px 12px 16px; }
-    .pt-stage { flex: none; height: min(62vh, 620px); min-height: 260px; }
-    .pt-logo img { height: 40px; }
-    .pt-nav-actions { gap: 7px; }
-  }
-</style>
-<script src="shared/theme.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MELZER Plan-Messwerkzeug</title>
+  <style>
+    :root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#dce7ed;background:#0b1520;--bg:#0b1520;--panel:#122331;--panel2:#172b3b;--line:#294353;--muted:#89a2b1;--cyan:#2ed4c5;--lime:#b8d95b;--white:#f5fafb;--red:#f47772}
+    *{box-sizing:border-box}button,input,select{font:inherit}button{cursor:pointer}body{margin:0;min-width:720px}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+    .app{height:100vh;min-height:600px;display:grid;grid-template-rows:64px minmax(0,1fr) 32px}
+    header{display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:#10202d;border-bottom:1px solid var(--line);gap:20px}
+    .brand{display:flex;align-items:center;gap:14px;min-width:255px}.mark{width:37px;height:37px;border:2px solid var(--cyan);border-radius:8px;display:grid;place-items:center;transform:rotate(-8deg);color:var(--cyan);font-weight:900;letter-spacing:-4px;padding-right:4px}.brand strong{display:block;color:white;font-size:15px;letter-spacing:.11em}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.17em;margin-top:3px;text-transform:uppercase}
+    .head-center{font-size:12px;color:#a6bbc5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.head-center strong{color:white;font-weight:600}.head-actions{display:flex;align-items:center;gap:10px}.btn{border:1px solid #365364;background:#1a3141;color:#e3eff2;border-radius:8px;padding:9px 13px;font-size:12px;font-weight:650;transition:.18s}.btn:hover{border-color:var(--cyan);background:#204053}.btn.primary{background:var(--cyan);color:#08252a;border-color:var(--cyan)}.btn.primary:hover{background:#67e5d7}.btn.icon{padding:9px 11px}.btn:disabled{opacity:.42;cursor:not-allowed}
+    main{min-height:0;display:grid;grid-template-columns:252px minmax(320px,1fr) 305px}.left,.right{min-height:0;overflow:auto;background:var(--panel)}.left{border-right:1px solid var(--line)}.right{border-left:1px solid var(--line)}.section{padding:20px 17px;border-bottom:1px solid var(--line)}.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.eyebrow{font-size:10px;color:var(--cyan);font-weight:800;letter-spacing:.19em;text-transform:uppercase}.section h2{margin:4px 0 0;font-size:17px;font-weight:680;letter-spacing:-.02em;color:white}.subtle{font-size:11px;color:var(--muted);line-height:1.55}.file-card{border:1px solid #345363;background:#192f3e;border-radius:10px;padding:13px;display:flex;gap:10px;align-items:flex-start}.file-card .file-icon{width:36px;height:36px;flex:none;border-radius:7px;display:grid;place-items:center;background:#284655;color:var(--cyan);font-size:18px}.file-card strong{display:block;color:#f2fafb;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:145px}.file-card span{display:block;color:var(--muted);font-size:10px;margin-top:5px}.upload-small{margin-top:11px;width:100%;border:1px dashed #3c6170;border-radius:8px;background:transparent;color:#a7dcd9;padding:10px;font-size:11px}.upload-small:hover{background:#1b3946}
+    .stat{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid #29404e;font-size:11px;color:var(--muted)}.stat:last-child{border:0}.stat b{color:#e7f2f3;font-weight:650}.stat .live{color:var(--cyan)}.steps{display:grid;gap:12px;margin:17px 0 0}.step{display:flex;gap:10px;font-size:11px;line-height:1.5;color:#a1b6c1}.step i{flex:none;font-style:normal;width:21px;height:21px;display:grid;place-items:center;border:1px solid #45606d;border-radius:6px;color:var(--cyan);font-size:10px;font-weight:800}.hint{border:1px solid #345464;background:#19313f;border-radius:9px;padding:11px;margin-top:16px;font-size:11px;color:#acc4cd;line-height:1.6}.hint strong{color:var(--cyan)}
+    .workspace{position:relative;min-width:0;background:#0d1d2b;overflow:hidden}.workspace:before{content:"";position:absolute;inset:0;background-image:linear-gradient(#2c465927 1px,transparent 1px),linear-gradient(90deg,#2c465927 1px,transparent 1px);background-size:28px 28px;pointer-events:none}.workspace.dragging:after{content:"PDF oder DXF hier ablegen";position:absolute;inset:16px;border:2px dashed var(--cyan);border-radius:14px;background:#0b253cdd;color:white;display:grid;place-items:center;font-size:20px;font-weight:700;z-index:10}.stage{position:absolute;inset:0;width:100%;height:100%;touch-action:none}.toolbar{position:absolute;top:17px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:5px;background:#152b3beb;border:1px solid #355566;border-radius:11px;box-shadow:0 12px 30px #0005;z-index:2;backdrop-filter:blur(8px)}.tool{color:#b6cbd3;background:transparent;border:0;border-radius:7px;min-height:38px;padding:7px 12px;font-size:11px;font-weight:650;white-space:nowrap}.tool:hover{background:#284453;color:white}.tool.active{background:#235461;color:#80f2e8}.tool em{display:inline-grid;place-items:center;width:20px;height:20px;border:1px solid currentColor;border-radius:5px;font-style:normal;margin-right:6px;font-size:12px}.tool-divider{height:27px;border-left:1px solid #416070;align-self:center;margin:0 2px}.view-controls{position:absolute;left:18px;bottom:18px;display:flex;gap:6px;background:#152b3beb;border:1px solid #355566;border-radius:9px;padding:5px;z-index:2}.view-controls button{border:0;background:transparent;color:#d7e8ea;min-width:32px;height:30px;border-radius:5px}.view-controls button:hover{background:#2b4a58}.view-controls span{font-size:11px;color:#aac0c9;align-self:center;min-width:45px;text-align:center}.canvas-tip{position:absolute;right:18px;bottom:18px;color:#a6c0c9;background:#152b3be5;border:1px solid #345565;border-radius:8px;padding:9px 11px;font-size:10px;z-index:2}.page-select{position:absolute;top:75px;left:18px;background:#152b3be5;color:white;border:1px solid #345565;border-radius:7px;padding:8px;font-size:11px;z-index:2;display:none}
+    .count{background:#284552;border-radius:6px;padding:4px 7px;color:var(--cyan);font-size:10px;font-weight:750}.summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 17px 16px}.metric{border:1px solid #33515f;background:#1a3040;border-radius:9px;padding:12px}.metric small{color:#91aab6;font-size:10px}.metric strong{display:block;color:#fff;font-size:19px;margin-top:7px;letter-spacing:-.03em}.metric strong em{font-size:11px;font-style:normal;color:var(--cyan);font-weight:500}.list{padding:0 12px 16px}.empty{padding:26px 15px;border:1px dashed #36515e;border-radius:10px;text-align:center;color:#8da7b4;font-size:11px;line-height:1.6}.empty svg{display:block;margin:0 auto 10px;opacity:.7}.measure{background:#1a3040;border:1px solid #355362;border-radius:9px;margin-bottom:9px;padding:12px;cursor:pointer}.measure.selected{border-color:var(--cyan);box-shadow:inset 3px 0 var(--cyan)}.measure-top{display:flex;align-items:center;gap:8px}.swatch{width:8px;height:8px;border-radius:50%;background:var(--cyan);flex:none}.swatch.route{background:var(--lime)}.measure-name{flex:1;min-width:0;background:transparent;border:0;color:white;font-weight:650;font-size:12px;padding:3px 0;outline:none}.measure-name:focus{border-bottom:1px solid var(--cyan)}.delete{border:0;background:transparent;color:#8fa8b4;font-size:16px;padding:0 3px}.delete:hover{color:var(--red)}.measure-data{display:flex;justify-content:space-between;margin-top:10px;color:#8faab6;font-size:10px}.measure-data b{font-size:16px;color:#e9f4f4}.segments{display:grid;gap:5px;margin-top:10px;padding-top:9px;border-top:1px solid #34505e;color:#a5bbc4;font-size:10px}.segments div{display:flex;justify-content:space-between}.side-footer{padding:15px 17px;border-top:1px solid var(--line)}.side-footer .btn{width:100%}
+    footer{background:#0b1823;border-top:1px solid #294352;padding:0 18px;display:flex;align-items:center;justify-content:space-between;color:#809aa8;font-size:10px;letter-spacing:.03em}footer b{color:var(--cyan);font-weight:650}.status-dot{display:inline-block;width:6px;height:6px;background:var(--cyan);border-radius:50%;margin-right:7px}
+    .overlay{position:fixed;inset:0;background:#04101bd0;display:none;align-items:center;justify-content:center;z-index:20;padding:20px}.overlay.show{display:flex}.modal{width:370px;background:#152b3a;border:1px solid #436271;border-radius:14px;box-shadow:0 25px 80px #000a;padding:25px}.modal h2{margin:7px 0 8px;color:white;font-size:20px}.modal p{font-size:12px;color:#9eb6c1;line-height:1.6}.modal label{display:block;font-size:11px;color:#b9cdd5;margin:20px 0 7px}.field{display:flex;align-items:center;border:1px solid #486775;border-radius:8px;background:#0d202d}.field input{width:100%;background:transparent;color:white;border:0;padding:12px;font-size:19px;outline:0}.field span{padding:0 14px;color:var(--cyan);font-size:13px}.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:21px}.error{color:var(--red);font-size:11px;min-height:15px;margin-top:6px}
+    @media(max-width:1100px){main{grid-template-columns:210px minmax(300px,1fr) 260px}.section{padding:16px 13px}.brand{min-width:200px}.head-center{display:none}.tool{padding:7px 9px}.tool em{margin-right:3px}}@media(max-width:800px){main{grid-template-columns:175px minmax(290px,1fr) 225px}.tool{font-size:0}.tool em{font-size:13px;margin:0}.toolbar{top:12px}.canvas-tip{display:none}.section h2{font-size:15px}.head-actions .btn:not(.primary){display:none}}
+    /* Gemeinsame visuelle Sprache mit dem MELZER F-Gase Navigator */
+    :root{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#4f5054;background:#f5f6f8;--bg:#f5f6f8;--panel:#fff;--panel2:#fff;--line:#e1e3e7;--muted:#74767b;--cyan:#273a69;--lime:#147258;--white:#1c2b50;--red:#a9322a;--brand:#273a69;--brand2:#1c2b50;--soft:#eef2f8;--accent:#8291aa}
+    body{min-width:0;background:var(--bg);color:#4f5054;font-size:15px;line-height:1.5}
+    .app{grid-template-rows:83px minmax(0,1fr) 32px}
+    header{background:#fff;border-top:5px solid var(--brand);border-bottom:1px solid var(--line);padding:0 20px;gap:14px}
+    .brand{gap:15px;min-width:0}.mark{display:none}.brand-logo{width:136px;height:auto;display:block;flex:none}.brand strong{color:var(--brand2);font-size:20px;letter-spacing:-.025em;font-weight:720}.brand small{color:#77797e;font-size:12px;letter-spacing:0;text-transform:none;margin-top:1px}.head-center{color:#74767b}.head-center strong{color:var(--brand2)}
+    .btn{border-color:#d7dce4;background:#fff;color:var(--brand2);border-radius:9px;min-height:40px;box-shadow:0 3px 10px rgba(28,43,80,.05);font-weight:750}.btn:hover{border-color:#aeb8ca;background:var(--soft)}.btn.primary{background:var(--brand);border-color:var(--brand);color:white}.btn.primary:hover{background:#1c2b50}.btn:focus-visible,input:focus-visible,select:focus-visible,.tool:focus-visible{outline:3px solid rgba(50,79,134,.35);outline-offset:2px}
+    main{background:#f5f6f8;grid-template-columns:252px minmax(300px,1fr) 305px}.left,.right{background:#fff}.left{border-right:1px solid var(--line)}.right{border-left:1px solid var(--line)}.section{border-bottom:1px solid var(--line)}.eyebrow{color:var(--accent);letter-spacing:.14em}.section h2{color:var(--brand2);font-weight:700}.subtle,.step{color:var(--muted)}
+    .file-card,.metric,.measure{background:#fff;border:1px solid var(--line);box-shadow:0 4px 14px rgba(28,43,80,.04);border-radius:10px}.file-card .file-icon{background:var(--soft);color:var(--brand)}.file-card strong{color:var(--brand2)}.file-card span,.stat,.metric small,.measure-data,.segments{color:var(--muted)}.upload-small{color:var(--brand);border-color:#b8c2d3}.upload-small:hover{background:var(--soft)}
+    .stat{border-bottom-color:var(--line)}.stat b,.metric strong,.measure-data b{color:var(--brand2)}.stat .live{color:#147258}.step i{border-color:#cfd4dc;color:var(--brand)}.hint{border:1px solid #d6dfec;background:#f3f6fa;color:#4f5c70}.hint strong{color:var(--brand2)}
+    .workspace{background:#e9edf2}.workspace:before{background-image:linear-gradient(#cfd7e150 1px,transparent 1px),linear-gradient(90deg,#cfd7e150 1px,transparent 1px)}.workspace.dragging:after{border-color:var(--brand);background:#eef2f8ed;color:var(--brand2)}
+    .toolbar,.view-controls,.canvas-tip,.page-select{background:#fff;border:1px solid #d7dce4;box-shadow:0 8px 22px rgba(28,43,80,.12);backdrop-filter:none}.tool{color:#5d6673;min-height:40px}.tool:hover,.view-controls button:hover{background:var(--soft);color:var(--brand2)}.tool.active{background:var(--soft);color:var(--brand2);box-shadow:inset 0 0 0 1px var(--brand)}.tool-divider{border-left-color:#d7dce4}.view-controls button,.view-controls span,.canvas-tip,.page-select{color:var(--brand2)}
+    .count{background:var(--soft);color:var(--brand);border-radius:999px}.metric strong em{color:var(--brand)}.empty{border-color:#cfd4dc;color:var(--muted)}.measure.selected{border-color:#aeb8ca;box-shadow:inset 4px 0 var(--brand)}.swatch{background:var(--brand)}.swatch.route{background:#147258}.measure-name{color:var(--brand2)}.measure-name:focus{border-bottom-color:var(--brand)}.delete{color:#74767b}.delete:hover{color:#a9322a}.segments{border-top-color:var(--line)}.side-footer{border-top-color:var(--line)}
+    footer{background:#fff;border-top:1px solid var(--line);color:#74767b}footer b{color:var(--brand2)}.status-dot{background:#147258}
+    .overlay{background:#1c2b5080}.modal{background:#fff;border:1px solid var(--line);box-shadow:0 20px 60px rgba(28,43,80,.2)}.modal h2{color:var(--brand2)}.modal p,.modal label{color:#4f5054}.field{border:1px solid #cfd4dc;background:#fff}.field input{color:var(--brand2)}.field span{color:var(--brand)}.error{color:#a9322a}
+    .panel-toggle{display:none}
+    .theme-toggle{white-space:nowrap;box-shadow:none;font-size:11px}
+    @media(max-width:800px){.head-actions .theme-toggle{display:inline-flex!important}}
+    html[data-theme="dark"]{color-scheme:dark;--bg:#0f141d;--panel:#171e29;--panel2:#171e29;--line:#303947;--muted:#a7b0bf;--cyan:#9fb2db;--lime:#6fd0ad;--white:#eef3ff;--red:#ef8a83;--brand:#9fb2db;--brand2:#eef3ff;--soft:#222c3c;--accent:#91a1bd}
+    html[data-theme="dark"] body,html[data-theme="dark"] main{background:#0f141d;color:#e9edf3}
+    html[data-theme="dark"] header{background:#151c27;border-color:#2c3a52;border-top-color:#9fb2db}
+    html[data-theme="dark"] .brand-logo{filter:brightness(0) invert(1)}html[data-theme="dark"] .brand strong,html[data-theme="dark"] .head-center strong,html[data-theme="dark"] .section h2{color:#eef3ff}html[data-theme="dark"] .brand small,html[data-theme="dark"] .head-center{color:#a7b0bf}
+    html[data-theme="dark"] .btn,html[data-theme="dark"] .upload-small{background:#202734;color:#eaf0ff;border-color:#3a4658;box-shadow:none}html[data-theme="dark"] .btn:hover,html[data-theme="dark"] .upload-small:hover{background:#273246;border-color:#7188b6}html[data-theme="dark"] .btn.primary{background:#9fb2db;color:#101827;border-color:#9fb2db}
+    html[data-theme="dark"] .left,html[data-theme="dark"] .right{background:#171e29;border-color:#303947}html[data-theme="dark"] .section,html[data-theme="dark"] .stat,html[data-theme="dark"] .side-footer{border-color:#303947}html[data-theme="dark"] .subtle,html[data-theme="dark"] .step,html[data-theme="dark"] .stat,html[data-theme="dark"] .file-card span,html[data-theme="dark"] .metric small,html[data-theme="dark"] .measure-data,html[data-theme="dark"] .segments{color:#a7b0bf}
+    html[data-theme="dark"] .file-card,html[data-theme="dark"] .metric,html[data-theme="dark"] .measure{background:#1b2431;border-color:#303947;box-shadow:none}html[data-theme="dark"] .file-card .file-icon,html[data-theme="dark"] .count{background:#273246;color:#9fb2db}html[data-theme="dark"] .file-card strong,html[data-theme="dark"] .stat b,html[data-theme="dark"] .metric strong,html[data-theme="dark"] .measure-name,html[data-theme="dark"] .measure-data b{color:#eef3ff}html[data-theme="dark"] .stat .live{color:#6fd0ad}html[data-theme="dark"] .hint{background:#1c2635;border-color:#35445d;color:#b6c4d5}html[data-theme="dark"] .hint strong{color:#eef3ff}html[data-theme="dark"] .step i{border-color:#46536a;color:#9fb2db}
+    html[data-theme="dark"] .workspace{background:#111b29}html[data-theme="dark"] .workspace:before{background-image:linear-gradient(#2c3a523b 1px,transparent 1px),linear-gradient(90deg,#2c3a523b 1px,transparent 1px)}html[data-theme="dark"] .workspace.dragging:after{background:#1d2a43e8;color:#eef3ff;border-color:#9fb2db}
+    html[data-theme="dark"] .toolbar,html[data-theme="dark"] .view-controls,html[data-theme="dark"] .canvas-tip,html[data-theme="dark"] .page-select{background:#202734;border-color:#3a4658;box-shadow:0 12px 30px #0005}html[data-theme="dark"] .tool,html[data-theme="dark"] .view-controls button,html[data-theme="dark"] .view-controls span,html[data-theme="dark"] .canvas-tip,html[data-theme="dark"] .page-select{color:#d8e2f5}html[data-theme="dark"] .tool:hover,html[data-theme="dark"] .view-controls button:hover{background:#273246}html[data-theme="dark"] .tool.active{background:#273a69;color:#fff;box-shadow:inset 0 0 0 1px #7188b6}html[data-theme="dark"] .tool-divider{border-color:#3a4658}
+    html[data-theme="dark"] .measure.selected{border-color:#7188b6;box-shadow:inset 4px 0 #9fb2db}html[data-theme="dark"] .swatch{background:#9fb2db}html[data-theme="dark"] .swatch.route{background:#6fd0ad}html[data-theme="dark"] .segments{border-color:#303947}html[data-theme="dark"] .empty{color:#a7b0bf;border-color:#46536a}html[data-theme="dark"] .delete{color:#a7b0bf}html[data-theme="dark"] .delete:hover{color:#ef8a83}
+    html[data-theme="dark"] footer{background:#151c27;border-color:#303947;color:#a7b0bf}html[data-theme="dark"] footer b{color:#eef3ff}html[data-theme="dark"] .status-dot{background:#6fd0ad}html[data-theme="dark"] .overlay{background:#070b12c9}html[data-theme="dark"] .modal{background:#171e29;border-color:#3a4658}html[data-theme="dark"] .modal h2,html[data-theme="dark"] .modal p,html[data-theme="dark"] .modal label{color:#e9edf3}html[data-theme="dark"] .field{background:#111923;border-color:#3a4658}html[data-theme="dark"] .field input,html[data-theme="dark"] .field span{color:#eef3ff}html[data-theme="dark"] .error{color:#ef8a83}
+    @media(max-width:1100px){main{grid-template-columns:210px minmax(300px,1fr) 260px}.brand-logo{width:115px}.brand strong{font-size:17px}}@media(max-width:800px){main{grid-template-columns:175px minmax(260px,1fr) 225px}.brand-logo{width:95px}.brand small{display:none}.head-actions .btn:not(.primary){display:none}}@media(max-width:700px){.app{grid-template-rows:70px minmax(0,1fr) 32px}main{position:relative;grid-template-columns:minmax(0,1fr)}.left,.right{display:none;position:absolute;top:0;bottom:0;width:min(290px,84vw);z-index:3;box-shadow:0 10px 28px #1c2b5025}.left{left:0}.right{right:0}.left.open,.right.open{display:block}.panel-toggle{display:inline-flex!important;align-items:center;justify-content:center;min-width:37px;padding:0 8px;box-shadow:none}.brand-logo{width:85px}.brand strong{font-size:15px}.head-actions{gap:5px}.head-actions .btn.primary{padding:7px 9px;font-size:11px}.toolbar{max-width:calc(100vw - 20px)}.tool{font-size:0;padding:7px 9px}.tool em{font-size:13px;margin:0}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+    main{grid-template-columns:minmax(0,1fr) 305px}.left{display:none}.brand-logo-wrap{display:block;flex:none}.head-info{display:flex;align-items:center;gap:14px;min-width:0;flex:1;justify-content:center}.head-chip{min-width:0;border-left:1px solid var(--line);padding-left:14px;line-height:1.3}.head-chip small{display:block;color:var(--muted);font-size:10px;white-space:nowrap}.head-chip strong{display:block;color:var(--brand2);font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.head-chip button{background:transparent;border:0;padding:0;color:var(--brand2);font-size:12px;font-weight:750}.head-chip button:hover{text-decoration:underline}.head-chip .live{color:#147258}
+    html[data-theme="dark"] .brand-logo-wrap{background:#273a69;border:1px solid #425887;padding:8px 10px;border-radius:10px}html[data-theme="dark"] .head-chip{border-color:#303947}html[data-theme="dark"] .head-chip strong,html[data-theme="dark"] .head-chip button{color:#eef3ff}html[data-theme="dark"] .head-chip .live{color:#6fd0ad}
+    @media(max-width:1100px){main{grid-template-columns:minmax(0,1fr) 260px}.head-info{gap:7px}.head-chip{padding-left:8px}.head-chip strong{max-width:120px}}
+    @media(max-width:800px){main{grid-template-columns:minmax(0,1fr) 225px}.head-info{justify-content:flex-start}}
+    @media(max-width:700px){.app{grid-template-rows:108px minmax(0,1fr) 32px}header{flex-wrap:wrap;align-content:center;row-gap:2px}.head-info{order:3;flex:0 0 100%;height:28px;justify-content:center}.head-chip{flex:1;min-width:0}.head-chip strong{max-width:none}.head-chip small{display:none}.head-chip button{font-size:11px}main{grid-template-columns:minmax(0,1fr)}.right{top:0;bottom:0;display:none}.right.open{display:block}.brand-logo{width:85px}.brand strong{font-size:15px}.brand small{display:none}.head-actions .theme-toggle{padding:0 8px}}
+  </style>
 </head>
 <body>
-<nav class="suite-nav" aria-label="MELZER ToolSuite"><div class="suite-nav-inner"><a class="suite-nav-brand" href="https://mrk235.github.io/melzer-toolsuite/">← MELZER ToolSuite</a><div class="pt-nav-actions"><label for="theme-select">Design <select class="pt-theme-toggle" id="theme-select" aria-label="Darstellung wählen"><option value="auto">Automatisch</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></label><span class="pt-nav-logo"><img src="shared/melzer-logo.png" alt="MELZER" height="32"></span></div></div></nav>
-<div class="page">
-  <h1 class="sr-only">PDF Plan-Messwerkzeug für PDF und DXF</h1>
-
-  <div class="pt-header">
-    <div class="pt-brand">
-      <div class="pt-logo">
-        <img src="shared/melzer-logo.png" alt="Melzer Kälte Klima Lüftung">
-      </div>
-      <div>
-        <p class="pt-title">PDF Plan-Messwerkzeug</p>
-        <p class="pt-subtitle">PDF & DXF maßstabsgetreu ausmessen</p>
-      </div>
-    </div>
-    <span class="pt-version">PDF + DXF</span>
-  </div>
-
-  <div class="pt-workflow">
-    <div class="pt-step" id="pt-flow-1"><span class="pt-step-num">1</span><span>Datei laden</span></div>
-    <span class="pt-step-arrow">→</span>
-    <div class="pt-step" id="pt-flow-2"><span class="pt-step-num">2</span><span>Maßstab</span></div>
-    <span class="pt-step-arrow">→</span>
-    <div class="pt-step" id="pt-flow-3"><span class="pt-step-num">3</span><span>Messen</span></div>
-    <div style="flex: 1;"></div>
-    <span class="pt-chip" id="pt-scale">
-      <span class="pt-chip-dot"></span>
-      <span id="pt-scale-txt">nicht kalibriert</span>
-    </span>
-  </div>
-
-  <div class="pt-bar">
-    <label class="pt-btn" style="cursor: pointer;" for="pt-file">
-      <svg class="pt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-      Datei öffnen
-    </label>
-    <input type="file" id="pt-file" accept=".pdf,.dxf,application/pdf" style="display:none;">
-    <div class="pt-sep"></div>
-    <button class="pt-btn" id="pt-prev" disabled title="Vorherige Seite">◀</button>
-    <span id="pt-page" style="font-size: 12px; color: var(--color-text-secondary); min-width: 74px; text-align: center; font-variant-numeric: tabular-nums;">–</span>
-    <button class="pt-btn" id="pt-next" disabled title="Nächste Seite">▶</button>
-    <div class="pt-sep"></div>
-    <button class="pt-btn" id="pt-zout" disabled title="Zoom raus">−</button>
-    <span id="pt-zoom" style="font-size: 12px; color: var(--color-text-secondary); min-width: 42px; text-align: center; font-variant-numeric: tabular-nums;">–</span>
-    <button class="pt-btn" id="pt-zin" disabled title="Zoom rein">+</button>
-    <button class="pt-btn" id="pt-fit" disabled>Fit</button>
-    <div id="pt-unit-wrap" style="display:none; align-items:center; gap:6px;">
-      <div class="pt-sep"></div>
-      <span style="font-size: 12px; color: var(--color-text-secondary);">Einheit:</span>
-      <select id="pt-unit" class="pt-unit-sel">
-        <option value="0.001">Millimeter</option>
-        <option value="0.01">Zentimeter</option>
-        <option value="1">Meter</option>
-        <option value="0.0254">Zoll (inch)</option>
-        <option value="0.3048">Fuß (ft)</option>
-      </select>
-    </div>
-  </div>
-
-  <div class="pt-bar">
-    <button class="pt-btn" id="pt-cal" disabled>
-      <svg class="pt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
-      Kalibrieren
-    </button>
-    <button class="pt-btn" id="pt-meas-btn" disabled>
-      <svg class="pt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 7.5 7.5 2.5a2 2 0 0 0-2.8 0L2.5 4.7a2 2 0 0 0 0 2.8L18 21.5 21.5 18 7.5 4"/></svg>
-      Messen
-    </button>
-    <div style="flex: 1;"></div>
-    <button class="pt-btn" id="pt-undo" disabled title="Letzte Messung rückgängig (Strg+Z)">↶ Rückgängig</button>
-    <button class="pt-btn" id="pt-csv" disabled>CSV kopieren</button>
-    <button class="pt-btn" id="pt-clear" disabled>Löschen</button>
-  </div>
-
-  <div class="pt-stage" id="pt-stage">
-    <div class="pt-stage-inner" id="pt-inner">
-      <div class="pt-sheet" id="pt-sheet">
-        <canvas id="pt-pdf"></canvas>
-        <canvas id="pt-overlay"></canvas>
-      </div>
-    </div>
-    <div class="pt-empty" id="pt-empty">
-      <div class="pt-empty-icon">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/></svg>
-      </div>
-      <p class="pt-empty-title">Datei per Drag-and-Drop ablegen</p>
-      <p class="pt-empty-hint">PDF wird per Klick kalibriert, DXF nutzt automatisch die Plan-Einheit. Danach beliebig viele Maße abgreifen.</p>
-      <div class="pt-empty-fmt"><span>PDF</span><span>DXF</span></div>
-      <label class="pt-btn primary pt-empty-btn" for="pt-file" style="cursor: pointer;">Datei auswählen</label>
-    </div>
-  </div>
-
-  <div class="pt-status" id="pt-status">
-    <span class="pt-status-dot" id="pt-dot"></span>
-    <span id="pt-msg">Lade eine PDF oder DXF, um zu starten.</span>
-  </div>
-
-  <div class="pt-meas" id="pt-meas-box" style="display:none;">
-    <div class="pt-meas-head">
-      <span class="pt-meas-title">Messungen</span>
-      <span id="pt-meas-count" style="font-size: 12px; color: var(--color-text-secondary);"></span>
-    </div>
-    <div class="pt-meas-body" id="pt-meas-list"></div>
-    <div class="pt-meas-foot">
-      <span style="color: var(--color-text-secondary);">Summe aller Messungen</span>
-      <span class="pt-meas-sum" id="pt-sum">–</span>
-    </div>
-  </div>
-
-  <details class="pt-help">
-    <summary>Kurzanleitung</summary><div class="pt-help-content">Für PDF: zuerst an einer bekannten Strecke (z.B. eingetragene Bemaßung) <strong>kalibrieren</strong>, dann messen. DXF übernimmt den Maßstab automatisch aus dem Header; Einheit oben bei Bedarf umstellen.
-    &nbsp;<strong>Tastatur</strong>: <kbd>Esc</kbd> beendet den aktuellen Modus, <kbd>Strg</kbd>+<kbd>Z</kbd> nimmt die letzte Messung zurück.
-    &nbsp;<strong>DXF-Grenzen</strong>: SPLINE, HATCH und TEXT/MTEXT werden nicht dargestellt — Linien, Polylinien (inkl. Bulge), Kreise, Bögen, Ellipsen, Punkte und Blöcke (INSERT) werden unterstützt.
-    </div>
-  </details>
-
-  <div class="pt-foot">
-    <span>Erstellt von M. Herzberg</span>
-    <span>MELZER ToolSuite · PDF + DXF</span>
-  </div>
+<div class="app">
+  <header><div class="brand"><span class="brand-logo-wrap"><img class="brand-logo" src="melzer-logo.png" alt="Melzer Kälte Klima Lüftung"></span><div><strong>Plan-Messwerkzeug</strong><small>PDF und DXF präzise ausmessen</small></div></div><div class="head-info"><div class="head-chip"><small>PLAN</small><strong id="fileName">Kein Plan geladen</strong><small id="fileMeta">PDF oder DXF importieren</small></div><div class="head-chip"><small>MASSSTAB</small><button id="calButton" type="button"><span id="calStatus">Nicht kalibriert</span></button><small>Referenz <span id="calReference">–</span> · <span id="calFactor">–</span></small></div></div><div class="head-actions"><button class="btn panel-toggle" id="measureToggle" aria-label="Messstrecken anzeigen" aria-expanded="false">☷</button><button class="btn theme-toggle" id="themeToggle" type="button" title="Darstellung wechseln">◐ &nbsp;<span id="themeLabel">Auto</span></button><button class="btn" id="demoButton">Beispielplan</button><button class="btn primary" id="openButton">＋ &nbsp;Plan öffnen</button></div></header>
+  <main>
+    <section class="workspace" id="workspace"><canvas id="stage" class="stage"></canvas><div class="toolbar"><button class="tool active" data-mode="pan"><em>✥</em>Bewegen</button><div class="tool-divider"></div><button class="tool" data-mode="calibrate"><em>⌁</em>Kalibrieren</button><button class="tool" data-mode="distance"><em>↔</em>Strecke</button><button class="tool" data-mode="route"><em>⌁</em>Verlauf</button></div><select id="pageSelect" class="page-select" aria-label="PDF-Seite auswählen"></select><div class="view-controls"><button id="zoomOut" aria-label="Verkleinern">−</button><span id="zoomLabel">100 %</span><button id="zoomIn" aria-label="Vergrößern">＋</button><button id="fitButton" aria-label="Plan einpassen">⌗</button></div><div class="canvas-tip" id="canvasTip">PDF / DXF hineinziehen oder Beispielplan öffnen</div></section>
+    <aside class="right" id="measurePanel"><div class="section"><div class="section-head"><div><span class="eyebrow">Auswertung</span><h2>Messstrecken</h2></div><span class="count" id="count">00</span></div><p class="subtle" style="margin:0">Einzelstrecken und Verläufe auf diesem Plan.</p></div><div class="summary"><div class="metric"><small>Gesamtlänge</small><strong id="totalLength">0,00 <em>m</em></strong></div><div class="metric"><small>Messungen</small><strong id="totalCount">00</strong></div></div><div class="list" id="measureList"><div class="empty">Noch keine Messstrecken vorhanden.</div></div><div class="side-footer"><button class="btn" id="exportButton" disabled>↓ &nbsp;Messliste als CSV</button></div></aside></main>
+  <footer><span><span class="status-dot"></span><b id="status">Bereit</b> &nbsp;·&nbsp; Alle Daten bleiben im Browser</span><span id="cursorInfo">X — &nbsp; Y —</span></footer>
 </div>
-
+<input id="fileInput" type="file" accept=".pdf,.dxf,application/pdf" hidden>
+<div class="overlay" id="calOverlay"><div class="modal"><span class="eyebrow">Maßstab festlegen</span><h2>Bekanntes Maß eingeben</h2><p>Die gewählte Strecke ist <strong id="pixelDistance">0</strong> Planeinheiten lang. Gib ihre tatsächliche Länge ein.</p><label for="actualLength">Tatsächliche Länge</label><div class="field"><input id="actualLength" type="text" inputmode="decimal" placeholder="z. B. 5,00"><span>m</span></div><div class="error" id="calError"></div><div class="modal-actions"><button class="btn" id="cancelCal">Abbrechen</button><button class="btn primary" id="saveCal">Kalibrieren</button></div></div></div>
 <script type="module">
-  window.__dxfReady = import('https://esm.sh/dxf-parser@1.1.2')
-    .then(m => { window.__DxfParser = m.default || m; })
-    .catch(e => { window.__dxfError = e; });
-</script>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-
-<script>
-(function() {
-  function wait(cb) { if (typeof pdfjsLib !== 'undefined') cb(); else setTimeout(() => wait(cb), 50); }
-  wait(() => {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
-    const $ = id => document.getElementById(id);
-    const pdfCanvas = $('pt-pdf'), overlay = $('pt-overlay');
-    const ctx = pdfCanvas.getContext('2d'), octx = overlay.getContext('2d');
-    const stage = $('pt-stage'), sheet = $('pt-sheet'), emptyEl = $('pt-empty');
-    const msgEl = $('pt-msg'), dotEl = $('pt-dot');
-    const scaleTxt = $('pt-scale-txt'), scaleChip = $('pt-scale');
-    const pageEl = $('pt-page'), zoomEl = $('pt-zoom');
-    const flow = [$('pt-flow-1'), $('pt-flow-2'), $('pt-flow-3')];
-    const measBox = $('pt-meas-box'), measList = $('pt-meas-list'), measCount = $('pt-meas-count'), sumEl = $('pt-sum');
-    const unitWrap = $('pt-unit-wrap'), unitSel = $('pt-unit');
-    const b = {
-      file: $('pt-file'), prev: $('pt-prev'), next: $('pt-next'),
-      zin: $('pt-zin'), zout: $('pt-zout'), fit: $('pt-fit'),
-      cal: $('pt-cal'), meas: $('pt-meas-btn'),
-      undo: $('pt-undo'), csv: $('pt-csv'), clear: $('pt-clear')
-    };
-
-    let fileType = null;
-    let mode = 'idle', clickPoints = [], hover = null;
-    let calibration = null;
-    let measurements = [];
-    let pdfDoc = null, currentPage = 1, viewport = null, renderTask = null;
-    let dxfData = null, dxfBounds = null, dxfUnitFactor = 0.001;
-    let zoom = 1.0;
-    let dxfBasePx = 1;
-
-    function setStatus(html, kind) {
-      msgEl.innerHTML = html;
-      dotEl.className = 'pt-status-dot' + (kind ? ' ' + kind : '');
-    }
-    function updateFlow() {
-      flow.forEach(f => f.classList.remove('active', 'done'));
-      if (!fileType) { flow[0].classList.add('active'); return; }
-      flow[0].classList.add('done');
-      if (!calibration) flow[1].classList.add('active');
-      else {
-        flow[1].classList.add('done');
-        if (mode === 'measure' || measurements.length > 0) flow[2].classList.add('active');
-      }
-      if (mode === 'calibrate') { flow[1].classList.remove('done'); flow[1].classList.add('active'); }
-    }
-    function updateButtons() {
-      const has = !!fileType;
-      const isPdf = fileType === 'pdf';
-      b.prev.disabled = !isPdf || currentPage <= 1;
-      b.next.disabled = !isPdf || !pdfDoc || currentPage >= pdfDoc.numPages;
-      [b.zin, b.zout, b.fit, b.cal, b.meas].forEach(x => x.disabled = !has);
-      b.undo.disabled = measurements.length === 0;
-      b.csv.disabled = measurements.length === 0;
-      b.clear.disabled = measurements.length === 0 && !calibration;
-      b.cal.classList.toggle('active', mode === 'calibrate');
-      b.meas.classList.toggle('active', mode === 'measure');
-      zoomEl.textContent = has ? Math.round(zoom * 100) + '%' : '–';
-      pageEl.textContent = isPdf && pdfDoc ? 'Seite ' + currentPage + '/' + pdfDoc.numPages : '–';
-      unitWrap.style.display = fileType === 'dxf' ? 'inline-flex' : 'none';
-    }
-
-    function setMode(m) {
-      mode = m; clickPoints = [];
-      overlay.style.cursor = (m === 'idle') ? 'default' : 'crosshair';
-      if (m === 'calibrate') setStatus('<b>Kalibrieren 1/2:</b> Klicke den Startpunkt einer Strecke mit bekanntem Maß. Tipp: Erst reinzoomen.', 'active');
-      else if (m === 'measure') {
-        if (!calibration) setStatus('Bitte zuerst kalibrieren.', 'warn');
-        else setStatus('<b>Messen:</b> 2 Punkte anklicken – Entfernung wird in Metern ausgegeben.', 'active');
-      } else setStatus(fileType ? 'Wähle „Kalibrieren" oder „Messen".' : 'Lade eine Datei, um zu starten.');
-      updateButtons(); updateFlow(); redraw();
-    }
-
-    async function loadFile(file) {
-      const name = (file.name || '').toLowerCase();
-      if (name.endsWith('.dxf')) return loadDxf(file);
-      return loadPdf(file);
-    }
-
-    async function loadPdf(file) {
-      setStatus('Lade PDF …', 'active');
-      try {
-        const buf = await file.arrayBuffer();
-        pdfDoc = await pdfjsLib.getDocument({data: buf}).promise;
-      } catch (e) { setStatus('PDF-Fehler: ' + e.message, 'warn'); return; }
-      fileType = 'pdf'; dxfData = null;
-      currentPage = 1; measurements = []; calibration = null;
-      scaleTxt.textContent = 'nicht kalibriert'; scaleChip.classList.remove('ok');
-      emptyEl.style.display = 'none';
-      updateMeasList();
-      await fitToWidth();
-      setMode('idle');
-      setStatus('PDF geladen. Jetzt kalibrieren, um den Maßstab zu setzen.', 'ok');
-    }
-
-    async function renderPdfPage() {
-      if (!pdfDoc) return;
-      if (renderTask) { try { renderTask.cancel(); } catch(e){} }
-      const page = await pdfDoc.getPage(currentPage);
-      viewport = page.getViewport({scale: zoom});
-      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      pdfCanvas.width = Math.ceil(viewport.width * pixelRatio);
-      pdfCanvas.height = Math.ceil(viewport.height * pixelRatio);
-      overlay.width = Math.ceil(viewport.width);
-      overlay.height = Math.ceil(viewport.height);
-      for (const c of [pdfCanvas, overlay]) {
-        c.style.width = viewport.width + 'px'; c.style.height = viewport.height + 'px';
-      }
-      renderTask = page.render({canvasContext: ctx, viewport, transform: [pixelRatio, 0, 0, pixelRatio, 0, 0]});
-      try { await renderTask.promise; } catch(e){}
-      redraw();
-    }
-
-    function idTrans() { return {a:1,b:0,c:0,d:1,e:0,f:0}; }
-    function apply(t, x, y) { return [t.a*x + t.c*y + t.e, t.b*x + t.d*y + t.f]; }
-    function compose(P, C) {
-      return {
-        a: P.a*C.a + P.c*C.b, b: P.b*C.a + P.d*C.b,
-        c: P.a*C.c + P.c*C.d, d: P.b*C.c + P.d*C.d,
-        e: P.a*C.e + P.c*C.f + P.e, f: P.b*C.e + P.d*C.f + P.f
-      };
-    }
-    function insertTrans(ent) {
-      const sx = ent.xScale || 1, sy = ent.yScale || 1;
-      const r = (ent.rotation || 0) * Math.PI / 180;
-      const cs = Math.cos(r), sn = Math.sin(r);
-      const tx = ent.position ? (ent.position.x || 0) : 0;
-      const ty = ent.position ? (ent.position.y || 0) : 0;
-      return {a: cs*sx, b: sn*sx, c: -sn*sy, d: cs*sy, e: tx, f: ty};
-    }
-
-    function sampleBulge(p1, p2, bulge, steps) {
-      steps = steps || 16;
-      if (!bulge || Math.abs(bulge) < 1e-10) return [{x:p1.x,y:p1.y},{x:p2.x,y:p2.y}];
-      const chord = Math.hypot(p2.x-p1.x, p2.y-p1.y);
-      if (chord < 1e-10) return [{x:p1.x,y:p1.y}];
-      const theta = 4 * Math.atan(bulge);
-      const absTh = Math.abs(theta);
-      const radius = chord / (2 * Math.sin(absTh/2));
-      const dx=(p2.x-p1.x)/chord, dy=(p2.y-p1.y)/chord;
-      const px=-dy, py=dx;
-      const h = radius * Math.cos(absTh/2);
-      const mx=(p1.x+p2.x)/2, my=(p1.y+p2.y)/2;
-      let sign = (bulge > 0 ? -1 : 1);
-      if (absTh > Math.PI) sign = -sign;
-      const cx = mx + px*h*sign, cy = my + py*h*sign;
-      const a1 = Math.atan2(p1.y-cy, p1.x-cx);
-      const a2 = Math.atan2(p2.y-cy, p2.x-cx);
-      let da = a2 - a1;
-      if (bulge > 0) { if (da < 0) da += 2*Math.PI; }
-      else { if (da > 0) da -= 2*Math.PI; }
-      const pts = [];
-      for (let i = 0; i <= steps; i++) {
-        const a = a1 + da*i/steps;
-        pts.push({x: cx + radius*Math.cos(a), y: cy + radius*Math.sin(a)});
-      }
-      return pts;
-    }
-
-    function walkEntity(ent, transform, cb) {
-      const t = (ent.type || '').toUpperCase();
-      const tp = (x,y) => apply(transform, x, y);
-      if (t === 'LINE' && ent.vertices && ent.vertices.length >= 2) {
-        const [x1,y1] = tp(ent.vertices[0].x, ent.vertices[0].y);
-        const [x2,y2] = tp(ent.vertices[1].x, ent.vertices[1].y);
-        cb('poly', [[x1,y1],[x2,y2]]);
-      } else if ((t === 'LWPOLYLINE' || t === 'POLYLINE') && ent.vertices) {
-        const V = ent.vertices;
-        if (V.length < 2) return;
-        const pts = [];
-        for (let i = 0; i < V.length - 1; i++) {
-          const bg = V[i].bulge || 0;
-          const seg = sampleBulge(V[i], V[i+1], bg, 12);
-          for (let j = 0; j < seg.length; j++) {
-            if (i > 0 && j === 0) continue;
-            const [x,y] = tp(seg[j].x, seg[j].y);
-            pts.push([x,y]);
-          }
-        }
-        if (ent.shape === true || ent.closed === true) {
-          const bg = V[V.length-1].bulge || 0;
-          const seg = sampleBulge(V[V.length-1], V[0], bg, 12);
-          for (let j = 1; j < seg.length; j++) {
-            const [x,y] = tp(seg[j].x, seg[j].y);
-            pts.push([x,y]);
-          }
-        }
-        cb('poly', pts);
-      } else if (t === 'CIRCLE' && ent.center) {
-        const pts = [];
-        const steps = 48;
-        for (let i = 0; i <= steps; i++) {
-          const a = i/steps * 2*Math.PI;
-          const [x,y] = tp(ent.center.x + ent.radius*Math.cos(a), ent.center.y + ent.radius*Math.sin(a));
-          pts.push([x,y]);
-        }
-        cb('poly', pts);
-      } else if (t === 'ARC' && ent.center) {
-        let a1 = ent.startAngle, a2 = ent.endAngle;
-        if (a2 < a1) a2 += 2 * Math.PI;
-        const steps = Math.max(8, Math.ceil((a2-a1)/(Math.PI/24)));
-        const pts = [];
-        for (let i = 0; i <= steps; i++) {
-          const a = a1 + (a2-a1)*i/steps;
-          const [x,y] = tp(ent.center.x + ent.radius*Math.cos(a), ent.center.y + ent.radius*Math.sin(a));
-          pts.push([x,y]);
-        }
-        cb('poly', pts);
-      } else if (t === 'ELLIPSE' && ent.center && ent.majorAxisEndPoint) {
-        const mx=ent.majorAxisEndPoint.x, my=ent.majorAxisEndPoint.y;
-        const maj=Math.hypot(mx,my), min=maj*(ent.axisRatio||1);
-        const rot=Math.atan2(my,mx);
-        let a1=ent.startAngle||0, a2=ent.endAngle!=null?ent.endAngle:2*Math.PI;
-        if (a2 <= a1) a2 += 2*Math.PI;
-        const steps = 48; const pts = [];
-        for (let i = 0; i <= steps; i++) {
-          const a = a1 + (a2-a1)*i/steps;
-          const ex = maj*Math.cos(a), ey = min*Math.sin(a);
-          const wx = ex*Math.cos(rot) - ey*Math.sin(rot) + ent.center.x;
-          const wy = ex*Math.sin(rot) + ey*Math.cos(rot) + ent.center.y;
-          const [x,y] = tp(wx, wy);
-          pts.push([x,y]);
-        }
-        cb('poly', pts);
-      } else if (t === 'POINT' && ent.position) {
-        const [x,y] = tp(ent.position.x, ent.position.y);
-        cb('point', [x,y]);
-      } else if (t === 'INSERT' && ent.name && dxfData.blocks && dxfData.blocks[ent.name]) {
-        const block = dxfData.blocks[ent.name];
-        const refX = (block.position && block.position.x) || 0;
-        const refY = (block.position && block.position.y) || 0;
-        const preTrans = {a:1,b:0,c:0,d:1,e:-refX,f:-refY};
-        const insT = compose(insertTrans(ent), preTrans);
-        const childT = compose(transform, insT);
-        (block.entities || []).forEach(e => walkEntity(e, childT, cb));
-      }
-    }
-
-    function computeDxfBounds(dxf) {
-      let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
-      const upd = (x,y) => { if (isFinite(x)&&isFinite(y)) {
-        if (x<minX)minX=x; if (x>maxX)maxX=x; if (y<minY)minY=y; if (y>maxY)maxY=y;
-      }};
-      (dxf.entities || []).forEach(e => walkEntity(e, idTrans(), (kind, data) => {
-        if (kind === 'poly') data.forEach(([x,y]) => upd(x,y));
-        else if (kind === 'point') upd(data[0], data[1]);
-      }));
-      if (!isFinite(minX)) return null;
-      return {minX,minY,maxX,maxY};
-    }
-
-    function detectDxfUnit(dxf) {
-      const u = dxf.header && (dxf.header.$INSUNITS != null ? dxf.header.$INSUNITS : dxf.header['$INSUNITS']);
-      const map = {1:0.0254, 2:0.3048, 4:0.001, 5:0.01, 6:1.0};
-      return map[u] || null;
-    }
-
-    async function loadDxf(file) {
-      setStatus('Lade DXF …', 'active');
-      try { await window.__dxfReady; } catch(e){}
-      if (window.__dxfError || !window.__DxfParser) {
-        setStatus('DXF-Bibliothek konnte nicht geladen werden. Internet-Verbindung prüfen und Seite neu laden.', 'warn'); return;
-      }
-      let text;
-      try { text = await file.text(); }
-      catch(e) { setStatus('Datei nicht lesbar: ' + e.message, 'warn'); return; }
-      try {
-        const parser = new window.__DxfParser();
-        dxfData = parser.parseSync(text);
-      } catch(e) {
-        setStatus('DXF-Parse-Fehler: ' + (e.message||e), 'warn'); return;
-      }
-      dxfBounds = computeDxfBounds(dxfData);
-      if (!dxfBounds || dxfBounds.maxX <= dxfBounds.minX) {
-        setStatus('DXF enthält keine unterstützten Geometrie-Entitäten.', 'warn'); return;
-      }
-      fileType = 'dxf'; pdfDoc = null;
-      measurements = [];
-      const detected = detectDxfUnit(dxfData);
-      dxfUnitFactor = detected || 0.001;
-      unitSel.value = String(dxfUnitFactor);
-      calibration = {mpu: dxfUnitFactor};
-      updateScaleChip(detected ? 'auto' : 'Standard mm');
-      emptyEl.style.display = 'none';
-      updateMeasList();
-      await fitDxfToWidth();
-      setMode('measure');
-      setStatus('DXF geladen (' + dxfData.entities.length + ' Entitäten). Einheit: ' + unitLabel(dxfUnitFactor) + (detected?' (aus DXF-Header)':' (Standard, ggf. oben ändern)') + '. Du kannst direkt messen.', 'ok');
-    }
-
-    function unitLabel(f) {
-      if (Math.abs(f - 0.001) < 1e-9) return 'Millimeter';
-      if (Math.abs(f - 0.01) < 1e-9) return 'Zentimeter';
-      if (Math.abs(f - 1) < 1e-9) return 'Meter';
-      if (Math.abs(f - 0.0254) < 1e-9) return 'Zoll';
-      if (Math.abs(f - 0.3048) < 1e-9) return 'Fuß';
-      return 'unbekannt';
-    }
-    function updateScaleChip(mode) {
-      if (fileType === 'dxf') {
-        scaleTxt.textContent = 'DXF · ' + unitLabel(dxfUnitFactor) + ' (' + (mode||'manuell') + ')';
-      } else if (fileType === 'pdf' && calibration) {
-        scaleTxt.textContent = '1 m ≈ ' + (1/calibration.mpu).toFixed(1) + ' pt';
-      } else {
-        scaleTxt.textContent = 'nicht kalibriert';
-      }
-      scaleChip.classList.toggle('ok', !!calibration);
-    }
-
-    async function fitDxfToWidth() {
-      if (!dxfBounds) return;
-      const w = dxfBounds.maxX - dxfBounds.minX;
-      const h = dxfBounds.maxY - dxfBounds.minY;
-      const targetW = Math.max(100, stage.clientWidth - 56);
-      const targetH = Math.max(180, stage.clientHeight - 56);
-      const pxW = targetW / w, pxH = targetH / h;
-      dxfBasePx = Math.min(pxW, pxH);
-      zoom = 1.0;
-      await renderDxf();
-    }
-
-    async function renderDxf() {
-      if (!dxfBounds) return;
-      const pad = 20;
-      const pxPer = dxfBasePx * zoom;
-      const cw = Math.round((dxfBounds.maxX - dxfBounds.minX) * pxPer + pad*2);
-      const ch = Math.round((dxfBounds.maxY - dxfBounds.minY) * pxPer + pad*2);
-      for (const c of [pdfCanvas, overlay]) {
-        c.width = cw; c.height = ch;
-        c.style.width = cw + 'px'; c.style.height = ch + 'px';
-      }
-      ctx.fillStyle = '#fdfdfb';
-      ctx.fillRect(0, 0, cw, ch);
-      ctx.save();
-      ctx.strokeStyle = '#2a2a2a';
-      ctx.lineWidth = 0.9;
-      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      (dxfData.entities || []).forEach(e => walkEntity(e, idTrans(), (kind, data) => {
-        if (kind === 'poly' && data.length >= 2) {
-          ctx.beginPath();
-          for (let i = 0; i < data.length; i++) {
-            const cx = (data[i][0] - dxfBounds.minX) * pxPer + pad;
-            const cy = (dxfBounds.maxY - data[i][1]) * pxPer + pad;
-            if (i === 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
-          }
-          ctx.stroke();
-        } else if (kind === 'point') {
-          const cx = (data[0] - dxfBounds.minX) * pxPer + pad;
-          const cy = (dxfBounds.maxY - data[1]) * pxPer + pad;
-          ctx.fillStyle = '#2a2a2a';
-          ctx.beginPath(); ctx.arc(cx, cy, 1.5, 0, 2*Math.PI); ctx.fill();
-        }
-      }));
-      ctx.restore();
-      redraw();
-    }
-
-    function canvasToWorld(cx, cy) {
-      if (fileType === 'pdf') {
-        const [px, py] = viewport.convertToPdfPoint(cx, cy);
-        return {wx: px, wy: py, page: currentPage};
-      } else {
-        const pad = 20;
-        const pxPer = dxfBasePx * zoom;
-        return {
-          wx: (cx - pad) / pxPer + dxfBounds.minX,
-          wy: dxfBounds.maxY - (cy - pad) / pxPer,
-          page: 1
-        };
-      }
-    }
-    function worldToCanvas(p) {
-      if (p.page !== currentPage && fileType === 'pdf') return null;
-      if (fileType === 'pdf') {
-        const [cx, cy] = viewport.convertToViewportPoint(p.wx, p.wy);
-        return {x: cx, y: cy};
-      } else {
-        const pad = 20;
-        const pxPer = dxfBasePx * zoom;
-        return {
-          x: (p.wx - dxfBounds.minX) * pxPer + pad,
-          y: (dxfBounds.maxY - p.wy) * pxPer + pad
-        };
-      }
-    }
-    const wDist = (a, b) => Math.hypot(a.wx - b.wx, a.wy - b.wy);
-
-    function angleOfCanvas(p1c, p2c) {
-      let a = Math.atan2(-(p2c.y - p1c.y), p2c.x - p1c.x) * 180 / Math.PI;
-      if (a < 0) a += 360;
-      return a;
-    }
-
-    function drawPoint(p, color) {
-      if (!p) return;
-      octx.save();
-      octx.fillStyle='#fff'; octx.strokeStyle=color; octx.lineWidth=2;
-      octx.beginPath(); octx.arc(p.x,p.y,5,0,2*Math.PI); octx.fill(); octx.stroke();
-      octx.fillStyle=color;
-      octx.beginPath(); octx.arc(p.x,p.y,2,0,2*Math.PI); octx.fill();
-      octx.restore();
-    }
-    function drawLine(p1, p2, color, solid, label) {
-      if (!p1 || !p2) return;
-      octx.save();
-      octx.strokeStyle=color; octx.lineWidth=2;
-      if (!solid) octx.setLineDash([5,4]);
-      octx.beginPath(); octx.moveTo(p1.x,p1.y); octx.lineTo(p2.x,p2.y); octx.stroke();
-      octx.setLineDash([]);
-      const a = Math.atan2(p2.y-p1.y,p2.x-p1.x) + Math.PI/2;
-      const tx = Math.cos(a)*6, ty = Math.sin(a)*6;
-      octx.beginPath();
-      octx.moveTo(p1.x-tx,p1.y-ty); octx.lineTo(p1.x+tx,p1.y+ty);
-      octx.moveTo(p2.x-tx,p2.y-ty); octx.lineTo(p2.x+tx,p2.y+ty);
-      octx.stroke();
-      if (label) {
-        const mx=(p1.x+p2.x)/2, my=(p1.y+p2.y)/2;
-        octx.font='600 13px system-ui, sans-serif';
-        const tw = octx.measureText(label).width;
-        octx.fillStyle='#fff';
-        octx.fillRect(mx-tw/2-6, my-22, tw+12, 20);
-        octx.strokeStyle=color; octx.lineWidth=1;
-        octx.strokeRect(mx-tw/2-6, my-22, tw+12, 20);
-        octx.fillStyle=color; octx.textAlign='center'; octx.textBaseline='middle';
-        octx.fillText(label, mx, my-12);
-      }
-      octx.restore();
-    }
-
-    function redraw() {
-      if (!overlay.width) return;
-      octx.clearRect(0,0,overlay.width,overlay.height);
-      measurements.forEach((m,i) => {
-        if (fileType === 'pdf' && m.p1.page !== currentPage) return;
-        drawLine(worldToCanvas(m.p1), worldToCanvas(m.p2), '#185FA5', true, '#' + (i+1) + '  ' + m.distance.toFixed(2) + ' m');
-      });
-      if (clickPoints.length >= 1) drawPoint(clickPoints[0], '#D85A30');
-      if (clickPoints.length === 1 && hover) drawLine(clickPoints[0], hover, '#D85A30', false);
-      if (clickPoints.length === 2) {
-        drawLine(clickPoints[0], clickPoints[1], '#D85A30', true);
-        drawPoint(clickPoints[1], '#D85A30');
-      }
-    }
-
-    function coords(ev) {
-      const r = overlay.getBoundingClientRect();
-      return { x:(ev.clientX-r.left)*(overlay.width/r.width), y:(ev.clientY-r.top)*(overlay.height/r.height) };
-    }
-
-    overlay.addEventListener('mousemove', ev => {
-      if (mode === 'idle' || clickPoints.length !== 1) { hover = null; return; }
-      hover = coords(ev); redraw();
-    });
-    overlay.addEventListener('mouseleave', () => { hover = null; redraw(); });
-
-    overlay.addEventListener('click', ev => {
-      if (mode === 'idle') return;
-      if (mode === 'measure' && !calibration) { setStatus('Bitte zuerst kalibrieren.', 'warn'); return; }
-      const p = coords(ev);
-      clickPoints.push(p);
-      if (clickPoints.length === 1) {
-        setStatus(mode === 'calibrate' ? '<b>Kalibrieren 2/2:</b> Endpunkt der bekannten Strecke anklicken.' : 'Punkt 1 gesetzt · jetzt zweiten Punkt anklicken.', 'active');
-        redraw(); return;
-      }
-      const w1 = canvasToWorld(clickPoints[0].x, clickPoints[0].y);
-      const w2 = canvasToWorld(clickPoints[1].x, clickPoints[1].y);
-      const d = wDist(w1, w2);
-      if (mode === 'calibrate') {
-        redraw();
-        setStatus('<b>Kalibrieren 2/2 ✓</b> · Tatsächliches Maß: '
-          + '<input type="text" id="pt-calval" class="pt-cal-in" placeholder="z.B. 5.00" inputmode="decimal" style="margin: 0 2px;">'
-          + '<span>m</span>'
-          + '<button class="pt-btn primary" id="pt-calok" style="padding: 4px 10px; font-size: 12px; margin-left: 4px;">Übernehmen</button>'
-          + '<button class="pt-btn" id="pt-calcx" style="padding: 4px 10px; font-size: 12px;">Abbrechen</button>'
-        , 'active');
-        const inp = $('pt-calval'); inp.focus();
-        const apply = () => {
-          const m = parseFloat((inp.value||'').replace(',','.'));
-          if (!(m > 0)) { setStatus('Bitte eine Zahl > 0 eingeben.', 'warn'); return; }
-          calibration = {mpu: m/d};
-          updateScaleChip('manuell');
-          clickPoints = []; setMode('measure');
-          setStatus('Kalibriert auf ' + m.toFixed(2) + ' m. Du bist jetzt im Messen-Modus.', 'ok');
-        };
-        $('pt-calok').onclick = apply;
-        inp.onkeydown = e => { if (e.key === 'Enter') apply(); if (e.key === 'Escape') $('pt-calcx').click(); };
-        $('pt-calcx').onclick = () => { clickPoints = []; setMode('idle'); };
-      } else if (mode === 'measure') {
-        const meters = d * calibration.mpu;
-        const ang = angleOfCanvas(clickPoints[0], clickPoints[1]);
-        measurements.push({p1: w1, p2: w2, distance: meters, angle: ang});
-        updateMeasList(); updateButtons();
-        clickPoints = [];
-        setStatus(meters.toFixed(2) + ' m · ' + ang.toFixed(1) + '° – weitere Messung durch 2 neue Klicks.', 'ok');
-        redraw();
-      }
-    });
-
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && mode !== 'idle') { setMode('idle'); setStatus('Modus abgebrochen.'); }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && measurements.length) { e.preventDefault(); b.undo.onclick(); }
-    });
-
-    function updateMeasList() {
-      if (measurements.length === 0) { measBox.style.display = 'none'; return; }
-      measBox.style.display = 'block';
-      measCount.textContent = measurements.length + ' Eintrag' + (measurements.length === 1 ? '' : 'e');
-      measList.innerHTML = measurements.map((m,i) => {
-        const pageTxt = fileType === 'pdf' ? 'Seite ' + m.p1.page : 'DXF';
-        return '<div class="pt-m">'
-          + '<span class="pt-m-num">#' + (i+1) + '</span>'
-          + '<span class="pt-m-label">' + pageTxt + '</span>'
-          + '<span class="pt-m-angle">' + m.angle.toFixed(1) + '°</span>'
-          + '<span class="pt-m-val">' + m.distance.toFixed(2) + ' m</span>'
-          + '<button class="pt-m-del" data-idx="' + i + '" title="löschen">'
-          + '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'
-          + '</button></div>';
-      }).join('');
-      const s = measurements.reduce((a,m) => a+m.distance, 0);
-      sumEl.textContent = s.toFixed(2) + ' m';
-      measList.querySelectorAll('.pt-m-del').forEach(bt => {
-        bt.onclick = () => { measurements.splice(+bt.dataset.idx,1); updateMeasList(); updateButtons(); redraw(); };
-      });
-    }
-
-    async function renderCurrent() {
-      if (fileType === 'pdf') await renderPdfPage();
-      else if (fileType === 'dxf') await renderDxf();
-      updateButtons();
-    }
-    async function fitToWidth() {
-      if (fileType === 'pdf' && pdfDoc) {
-        const page = await pdfDoc.getPage(currentPage);
-        const base = page.getViewport({scale:1});
-        const target = Math.max(100, stage.clientWidth - 56);
-        zoom = Math.max(0.2, Math.min(target/base.width, 4));
-        await renderPdfPage();
-      } else if (fileType === 'dxf') {
-        await fitDxfToWidth();
-      }
-      updateButtons();
-    }
-
-    b.file.addEventListener('change', e => { const f = e.target.files[0]; if (f) loadFile(f); });
-    b.prev.onclick = async () => { if (currentPage > 1) { currentPage--; await renderCurrent(); } };
-    b.next.onclick = async () => { if (pdfDoc && currentPage < pdfDoc.numPages) { currentPage++; await renderCurrent(); } };
-    b.zin.onclick = async () => { zoom = Math.min(zoom*1.25, 8); await renderCurrent(); };
-    b.zout.onclick = async () => { zoom = Math.max(zoom/1.25, 0.2); await renderCurrent(); };
-    stage.addEventListener('wheel', async e => {
-      if (!fileType) return;
-      e.preventDefault();
-      const oldZoom = zoom;
-      const nextZoom = Math.max(0.2, Math.min(8, oldZoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
-      if (nextZoom === oldZoom) return;
-      const before = sheet.getBoundingClientRect();
-      const anchorX = (e.clientX - before.left) / oldZoom;
-      const anchorY = (e.clientY - before.top) / oldZoom;
-      zoom = nextZoom;
-      await renderCurrent();
-      const after = sheet.getBoundingClientRect();
-      stage.scrollLeft += anchorX * nextZoom - (e.clientX - after.left);
-      stage.scrollTop += anchorY * nextZoom - (e.clientY - after.top);
-    }, {passive: false});
-    b.fit.onclick = fitToWidth;
-    b.cal.onclick = () => setMode(mode === 'calibrate' ? 'idle' : 'calibrate');
-    b.meas.onclick = () => setMode(mode === 'measure' ? 'idle' : 'measure');
-    b.undo.onclick = () => { measurements.pop(); updateMeasList(); updateButtons(); redraw(); };
-    b.clear.onclick = () => { measurements = []; clickPoints = []; updateMeasList(); updateButtons(); if (mode !== 'idle') setMode(mode); else redraw(); };
-    b.csv.onclick = () => {
-      const rows = [['Nr','Quelle','Distanz_m','Winkel_Grad']];
-      measurements.forEach((m,i) => rows.push([i+1, fileType==='pdf'?('Seite '+m.p1.page):'DXF', m.distance.toFixed(3), m.angle.toFixed(2)]));
-      const csv = rows.map(r => r.join(';')).join('\n');
-      navigator.clipboard.writeText(csv).then(
-        () => setStatus(measurements.length + ' Messungen als CSV in der Zwischenablage.', 'ok'),
-        () => setStatus('CSV-Kopieren nicht möglich (Browser-Rechte).', 'warn')
-      );
-    };
-    unitSel.addEventListener('change', () => {
-      dxfUnitFactor = parseFloat(unitSel.value);
-      calibration = {mpu: dxfUnitFactor};
-      measurements.forEach(m => { m.distance = wDist(m.p1, m.p2) * calibration.mpu; });
-      updateScaleChip('manuell');
-      updateMeasList(); redraw();
-      setStatus('Einheit geändert – alle Maße neu berechnet.', 'ok');
-    });
-
-    ['dragenter','dragover'].forEach(ev => stage.addEventListener(ev, e => { e.preventDefault(); stage.classList.add('drop'); }));
-    ['dragleave','drop'].forEach(ev => stage.addEventListener(ev, e => { e.preventDefault(); stage.classList.remove('drop'); }));
-    stage.addEventListener('drop', e => {
-      const f = e.dataTransfer.files && e.dataTransfer.files[0];
-      if (!f) return;
-      const n = (f.name||'').toLowerCase();
-      if (f.type === 'application/pdf' || n.endsWith('.pdf') || n.endsWith('.dxf')) loadFile(f);
-      else setStatus('Nur PDF oder DXF werden unterstützt.', 'warn');
-    });
-
-    window.addEventListener('resize', () => {
-      if (fileType === 'pdf' && pdfDoc) fitToWidth();
-      else if (fileType === 'dxf') fitDxfToWidth();
-    });
-
-    updateFlow(); updateButtons();
-  });
-})();
+const $=id=>document.getElementById(id), canvas=$('stage'), ctx=canvas.getContext('2d'), work=$('workspace');
+const themeQuery=matchMedia('(prefers-color-scheme: dark)');let themeMode='auto',themeReady=false;try{themeMode=localStorage.getItem('melzer-plan-theme')||'auto'}catch{}function applyTheme(){document.documentElement.dataset.theme=themeMode==='auto'?(themeQuery.matches?'dark':'light'):themeMode;$('themeLabel').textContent=themeMode==='auto'?'Auto':themeMode==='light'?'Hell':'Dunkel';$('themeToggle').setAttribute('aria-label',`Darstellung: ${$('themeLabel').textContent}`);if(themeReady)draw()}$('themeToggle').onclick=()=>{themeMode=({auto:'light',light:'dark',dark:'auto'})[themeMode];try{localStorage.setItem('melzer-plan-theme',themeMode)}catch{}applyTheme()};themeQuery.addEventListener('change',()=>{if(themeMode==='auto')applyTheme()});applyTheme();
+const state={kind:'none',name:'',width:1000,height:720,zoom:1,ox:0,oy:0,mode:'pan',draft:[],hover:null,measurements:[],selected:null,metresPerUnit:null,calPoints:null,pdf:null,pdfCanvas:null,pdfRaster:null,pdfRevision:0,pdfTimer:null,pdfTask:null,page:1,entities:[],demo:false,drag:null,space:false};
+const fmt=(n,d=2)=>Number(n||0).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const length=(pts)=>pts.slice(1).reduce((s,p,i)=>s+Math.hypot(p.x-pts[i].x,p.y-pts[i].y),0);
+function status(t){$('status').textContent=t}
+function mode(m){state.mode=m;state.draft=[];state.hover=null;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));work.style.cursor=m==='pan'?'grab':'crosshair';$('canvasTip').textContent=({pan:'Mausrad zoomen · Ziehen verschiebt den Plan',calibrate:'Zwei Punkte einer bekannten Strecke anklicken',distance:'Start- und Endpunkt anklicken',route:'Eckpunkte anklicken · Doppelklick oder Enter beendet'})[m];draw()}
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>mode(b.dataset.mode));$('calButton').onclick=()=>mode('calibrate');
+function showPanel(){const open=!$('measurePanel').classList.contains('open');$('measurePanel').classList.toggle('open',open);$('measureToggle').setAttribute('aria-expanded',String(open))}$('measureToggle').onclick=showPanel;
+function fit(refine=true){const w=work.clientWidth,h=work.clientHeight,pad=65;state.zoom=Math.min((w-pad*2)/state.width,(h-pad*2)/state.height,3);state.zoom=Math.max(.02,state.zoom);state.ox=(w-state.width*state.zoom)/2;state.oy=(h-state.height*state.zoom)/2;draw();if(refine)schedulePdfRefine()}
+function setZoom(next,x=work.clientWidth/2,y=work.clientHeight/2){next=Math.max(.035,Math.min(16,next));const wx=(x-state.ox)/state.zoom,wy=(y-state.oy)/state.zoom;state.zoom=next;state.ox=x-wx*next;state.oy=y-wy*next;draw();schedulePdfRefine()}
+$('zoomIn').onclick=()=>setZoom(state.zoom*1.25);$('zoomOut').onclick=()=>setZoom(state.zoom/1.25);$('fitButton').onclick=fit;
+function resize(){const d=window.devicePixelRatio||1;canvas.width=Math.round(work.clientWidth*d);canvas.height=Math.round(work.clientHeight*d);canvas.style.width=work.clientWidth+'px';canvas.style.height=work.clientHeight+'px';draw();schedulePdfRefine()}new ResizeObserver(resize).observe(work);
+function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left-state.ox)/state.zoom,y:(e.clientY-r.top-state.oy)/state.zoom}}
+function screen(p){return{x:state.ox+p.x*state.zoom,y:state.oy+p.y*state.zoom}}
+function drawPath(pts,color,width=2,dash=[]){if(pts.length<2)return;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();pts.forEach((p,i)=>{const q=screen(p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.stroke();ctx.setLineDash([])}
+function dot(p,color,r=4){const q=screen(p);ctx.beginPath();ctx.arc(q.x,q.y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#102330';ctx.lineWidth=2;ctx.stroke()}
+function tag(p,t,color){const q=screen(p);ctx.font='600 11px Segoe UI, sans-serif';const w=ctx.measureText(t).width+16;ctx.fillStyle=document.documentElement.dataset.theme==='dark'?'#171e29':'#fff';ctx.strokeStyle=color;ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(q.x+9,q.y-25,w,22,5);ctx.fill();ctx.stroke();ctx.fillStyle=document.documentElement.dataset.theme==='dark'?'#eef3ff':'#1c2b50';ctx.fillText(t,q.x+17,q.y-10)}
+function draw(){const d=window.devicePixelRatio||1,w=work.clientWidth,h=work.clientHeight;if(!w||!h)return;ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(state.ox,state.oy);ctx.scale(state.zoom,state.zoom);
+  if(state.kind==='pdf'&&state.pdfCanvas){ctx.shadowColor='#0009';ctx.shadowBlur=28/state.zoom;ctx.fillStyle='white';ctx.fillRect(0,0,state.width,state.height);ctx.shadowBlur=0;const r=state.pdfRaster;ctx.drawImage(state.pdfCanvas,r.x,r.y,r.width,r.height)}
+  else if(state.kind==='dxf'){ctx.fillStyle='#f5f8f6';ctx.fillRect(0,0,state.width,state.height);ctx.strokeStyle='#718d93';ctx.lineWidth=1/state.zoom;for(const e of state.entities){ctx.beginPath();if(e.type==='line'){ctx.moveTo(e.a.x,e.a.y);ctx.lineTo(e.b.x,e.b.y)}else if(e.type==='poly'){e.points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));if(e.closed)ctx.closePath()}else if(e.type==='circle'){ctx.arc(e.x,e.y,e.r,0,Math.PI*2)}else if(e.type==='arc'){ctx.arc(e.x,e.y,e.r,-e.end*Math.PI/180,-e.start*Math.PI/180)}ctx.stroke()}}
+  else if(state.demo){drawDemo()}else{ctx.fillStyle=document.documentElement.dataset.theme==='dark'?'#111b29':'#f5f6f8';ctx.fillRect(0,0,state.width,state.height)}ctx.restore();
+  if(state.kind==='none'){const dark=document.documentElement.dataset.theme==='dark';ctx.textAlign='center';ctx.fillStyle=dark?'#eef3ff':'#1c2b50';ctx.font='600 21px Segoe UI';ctx.fillText('Plan hier ablegen',w/2,h/2-18);ctx.fillStyle=dark?'#a7b0bf':'#74767b';ctx.font='13px Segoe UI';ctx.fillText('PDF oder DXF · alternativ den Beispielplan öffnen',w/2,h/2+12);ctx.textAlign='left'}
+  for(const m of state.measurements){const color=m.type==='route'?'#147258':'#273a69';drawPath(m.points,color,m.id===state.selected?4:2.5);m.points.forEach(p=>dot(p,color,3.8));tag(m.points.at(-1),state.metresPerUnit?fmt(length(m.points)*state.metresPerUnit)+' m':'—',color)}
+  if(state.draft.length){const color=state.mode==='calibrate'?'#946116':state.mode==='route'?'#147258':'#273a69';drawPath(state.hover?[...state.draft,state.hover]:state.draft,color,2,[5,5]);state.draft.forEach(p=>dot(p,color));if(state.hover&&state.draft.length)tag(state.hover,state.metresPerUnit?fmt(length([...state.draft,state.hover])*state.metresPerUnit)+' m':'Punkt setzen',color)}
+  $('zoomLabel').textContent=Math.round(state.zoom*100)+' %';}
+function drawDemo(){const c=ctx;c.fillStyle='#f4f6f2';c.fillRect(0,0,state.width,state.height);c.strokeStyle='#d3dcd9';c.lineWidth=1;for(let x=45;x<state.width;x+=25){c.beginPath();c.moveTo(x,30);c.lineTo(x,state.height-30);c.stroke()}for(let y=30;y<state.height;y+=25){c.beginPath();c.moveTo(45,y);c.lineTo(state.width-35,y);c.stroke()}c.strokeStyle='#2d5058';c.lineWidth=7;c.strokeRect(90,95,790,520);c.lineWidth=4;c.beginPath();c.moveTo(470,95);c.lineTo(470,435);c.moveTo(90,435);c.lineTo(470,435);c.moveTo(650,435);c.lineTo(880,435);c.stroke();c.strokeStyle='#8da6a7';c.lineWidth=2;c.strokeRect(150,160,165,105);c.strokeRect(575,175,195,160);c.strokeRect(560,500,165,60);c.fillStyle='#55737a';c.font='15px Segoe UI';c.fillText('RAUM 01',168,305);c.fillText('RAUM 02',600,365);c.fillText('FLUR / VERTEILUNG',480,470);c.font='bold 14px Segoe UI';c.fillText('BEISPIELGRUNDRISS · EG',90,65);c.strokeStyle='#497b85';c.lineWidth=1;c.beginPath();c.moveTo(90,650);c.lineTo(880,650);c.moveTo(90,640);c.lineTo(90,660);c.moveTo(880,640);c.lineTo(880,660);c.stroke();c.fillText('BEKANNTE BREITE: 10,00 m',375,678)}
+canvas.addEventListener('pointerdown',e=>{if(state.kind==='none')return;canvas.setPointerCapture(e.pointerId);if(state.mode==='pan'||state.space||e.button===1){state.drag={x:e.clientX,y:e.clientY,ox:state.ox,oy:state.oy};work.style.cursor='grabbing';return}if(e.button!==0)return;const p=point(e);state.draft.push(p);if(state.mode==='calibrate'&&state.draft.length===2){state.calPoints=[...state.draft];state.draft=[];$('pixelDistance').textContent=fmt(length(state.calPoints),1);$('actualLength').value='';$('calError').textContent='';$('calOverlay').classList.add('show');setTimeout(()=>$('actualLength').focus(),20)}else if(state.mode==='distance'&&state.draft.length===2){addMeasurement('distance',[...state.draft]);state.draft=[]}draw()});
+canvas.addEventListener('pointermove',e=>{if(state.drag){state.ox=state.drag.ox+e.clientX-state.drag.x;state.oy=state.drag.oy+e.clientY-state.drag.y;draw();return}if(state.kind==='none')return;state.hover=point(e);$('cursorInfo').textContent=`X ${fmt(state.hover.x,0)} · Y ${fmt(state.hover.y,0)}`;if(state.draft.length)draw()});canvas.addEventListener('pointerup',()=>{if(state.drag)schedulePdfRefine();state.drag=null;work.style.cursor=state.mode==='pan'?'grab':'crosshair'});canvas.addEventListener('pointercancel',()=>state.drag=null);
+canvas.addEventListener('dblclick',e=>{if(state.mode==='route'){e.preventDefault();if(state.draft.length>2&&length(state.draft.at(-1)?[state.draft.at(-2),state.draft.at(-1)]:[])<3/state.zoom)state.draft.pop();finishRoute()}});
+work.addEventListener('wheel',e=>{e.preventDefault();const r=canvas.getBoundingClientRect();setZoom(state.zoom*Math.exp(-e.deltaY*.0012),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+window.addEventListener('keydown',e=>{if(e.code==='Space'&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){state.space=true;e.preventDefault()}if(e.key==='Escape'){state.draft=[];$('calOverlay').classList.remove('show');draw()}if(e.key==='Enter'&&state.mode==='route'&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName))finishRoute()});window.addEventListener('keyup',e=>{if(e.code==='Space')state.space=false});
+function finishRoute(){if(state.draft.length>=2)addMeasurement('route',[...state.draft]);state.draft=[];draw()}
+function addMeasurement(type,points){const n=state.measurements.filter(m=>m.type===type).length+1;const m={id:Date.now()+Math.random(),type,name:type==='route'?`Verlauf ${n}`:`Strecke ${n}`,points};state.measurements.push(m);state.selected=m.id;renderList();status(`${m.name} erfasst`);draw()}
+function renderList(){const list=$('measureList');list.replaceChildren();let total=0;for(const m of state.measurements){const dist=length(m.points)*(state.metresPerUnit||0);total+=dist;const card=document.createElement('div');card.className='measure'+(m.id===state.selected?' selected':'');card.onclick=()=>{state.selected=m.id;renderList();draw()};const top=document.createElement('div');top.className='measure-top';const sw=document.createElement('span');sw.className='swatch'+(m.type==='route'?' route':'');const name=document.createElement('input');name.className='measure-name';name.value=m.name;name.setAttribute('aria-label','Messstrecke benennen');name.onchange=()=>{m.name=name.value.trim()||m.name};name.onclick=e=>e.stopPropagation();const del=document.createElement('button');del.className='delete';del.textContent='×';del.title='Messstrecke löschen';del.onclick=e=>{e.stopPropagation();state.measurements=state.measurements.filter(x=>x.id!==m.id);if(state.selected===m.id)state.selected=null;renderList();draw()};top.append(sw,name,del);const data=document.createElement('div');data.className='measure-data';const desc=document.createElement('span');desc.textContent=m.type==='route'?`${m.points.length-1} Abschnitte · Verlauf`:'Einzelstrecke';const val=document.createElement('b');val.textContent=state.metresPerUnit?`${fmt(dist)} m`:'— m';data.append(desc,val);card.append(top,data);if(m.type==='route'){const seg=document.createElement('div');seg.className='segments';m.points.slice(1).forEach((p,i)=>{const row=document.createElement('div');const a=document.createElement('span');a.textContent=`Abschnitt ${i+1}`;const b=document.createElement('span');b.textContent=state.metresPerUnit?`${fmt(Math.hypot(p.x-m.points[i].x,p.y-m.points[i].y)*state.metresPerUnit)} m`:'— m';row.append(a,b);seg.append(row)});card.append(seg)}list.append(card)}if(!state.measurements.length){const el=document.createElement('div');el.className='empty';el.textContent='Noch keine Messstrecken vorhanden. Wähle „Strecke“ oder „Verlauf“ im Plan.';list.append(el)}$('totalLength').innerHTML=`${fmt(total)} <em>m</em>`;$('totalCount').textContent=String(state.measurements.length).padStart(2,'0');$('count').textContent=String(state.measurements.length).padStart(2,'0');$('exportButton').disabled=!state.measurements.length||!state.metresPerUnit}
+$('cancelCal').onclick=()=>$('calOverlay').classList.remove('show');$('saveCal').onclick=()=>{const v=Number($('actualLength').value.replace(',','.'));const u=length(state.calPoints||[]);if(!Number.isFinite(v)||v<=0||u<=0){$('calError').textContent='Bitte eine positive Länge eingeben.';return}state.metresPerUnit=v/u;$('calOverlay').classList.remove('show');$('calStatus').textContent='Kalibriert';$('calStatus').className='live';$('calReference').textContent=fmt(v)+' m';$('calFactor').textContent=fmt(state.metresPerUnit,5)+' m / Einheit';status('Plan kalibriert');renderList();mode('distance')};$('actualLength').addEventListener('keydown',e=>{if(e.key==='Enter')$('saveCal').click()});
+function resetDoc(){state.measurements=[];state.selected=null;state.draft=[];state.metresPerUnit=null;state.calPoints=null;$('calStatus').textContent='Nicht kalibriert';$('calStatus').className='';$('calReference').textContent='–';$('calFactor').textContent='–';$('fileName').textContent=state.name;renderList();mode('pan')}
+function openDemo(){clearTimeout(state.pdfTimer);state.pdfRevision++;state.pdfTask?.cancel();state.kind='demo';state.demo=true;state.name='Beispielgrundriss · EG';state.width=1000;state.height=720;state.pdfCanvas=null;state.pdfRaster=null;state.entities=[];$('fileMeta').textContent='Demo · 1 Planansicht';$('pageSelect').style.display='none';resetDoc();fit();status('Beispielplan geladen')}
+$('demoButton').onclick=openDemo;$('openButton').onclick=()=>$('fileInput').click();$('fileInput').onchange=e=>{if(e.target.files[0])loadFile(e.target.files[0]);e.target.value=''};
+for(const name of ['dragenter','dragover'])work.addEventListener(name,e=>{e.preventDefault();work.classList.add('dragging')});for(const name of ['dragleave','drop'])work.addEventListener(name,e=>{e.preventDefault();if(name==='drop'||!work.contains(e.relatedTarget))work.classList.remove('dragging')});work.addEventListener('drop',e=>{const f=[...e.dataTransfer.files].find(f=>/\.(pdf|dxf)$/i.test(f.name));if(f)loadFile(f);else status('Bitte eine PDF- oder DXF-Datei ablegen')});
+async function loadFile(f){try{clearTimeout(state.pdfTimer);state.pdfRevision++;state.pdfTask?.cancel();status('Plan wird geladen …');if(/\.pdf$/i.test(f.name))await loadPdf(f);else if(/\.dxf$/i.test(f.name))await loadDxf(f);else throw Error('Nur PDF und DXF werden unterstützt.');state.name=f.name;state.demo=false;$('fileMeta').textContent=`${state.kind.toUpperCase()} · ${(f.size/1048576).toFixed(1).replace('.',',')} MB`;resetDoc();if(state.kind!=='pdf')fit();status('Plan geladen')}catch(err){console.error(err);status('Import fehlgeschlagen: '+err.message);alert('Plan konnte nicht geladen werden: '+err.message)}}
+async function loadPdf(f){const pdfjs=await import('./vendor/pdf.mjs');pdfjs.GlobalWorkerOptions.workerSrc='./vendor/pdf.worker.mjs';state.pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;state.kind='pdf';state.page=1;const s=$('pageSelect');s.replaceChildren();for(let i=1;i<=state.pdf.numPages;i++){const o=document.createElement('option');o.value=i;o.textContent=`Seite ${i} / ${state.pdf.numPages}`;s.append(o)}s.style.display=state.pdf.numPages>1?'block':'none';await renderPdfPage(1)}
+function schedulePdfRefine(){if(state.kind!=='pdf'||!state.pdf)return;clearTimeout(state.pdfTimer);const revision=++state.pdfRevision;state.pdfTask?.cancel();state.pdfTimer=setTimeout(()=>renderPdfAtZoom(revision).catch(error=>{if(revision===state.pdfRevision&&error?.name!=='RenderingCancelledException'){console.error(error);status('PDF konnte nicht nachgeschärft werden')}}),140)}
+async function renderPdfAtZoom(revision){const pageNumber=state.page,page=await state.pdf.getPage(pageNumber);if(revision!==state.pdfRevision)return;const dpr=Math.min(window.devicePixelRatio||1,2.5),zoom=state.zoom,ox=state.ox,oy=state.oy,w=work.clientWidth,h=work.clientHeight;const viewport=page.getViewport({scale:1.7*zoom*dpr});const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w*dpr));c.height=Math.max(1,Math.ceil(h*dpr));const task=page.render({canvasContext:c.getContext('2d'),viewport,transform:[1,0,0,1,ox*dpr,oy*dpr]});state.pdfTask=task;try{await task.promise}finally{if(state.pdfTask===task)state.pdfTask=null}if(revision!==state.pdfRevision||pageNumber!==state.page)return;state.pdfCanvas=c;state.pdfRaster={x:-ox/zoom,y:-oy/zoom,width:w/zoom,height:h/zoom};draw()}
+async function renderPdfPage(i){clearTimeout(state.pdfTimer);state.pdfTask?.cancel();state.page=i;const page=await state.pdf.getPage(i);const viewport=page.getViewport({scale:1.7});state.width=viewport.width;state.height=viewport.height;state.pdfCanvas=null;state.pdfRaster=null;fit(false);await renderPdfAtZoom(++state.pdfRevision)} $('pageSelect').onchange=async e=>{await renderPdfPage(Number(e.target.value));state.measurements=[];state.metresPerUnit=null;state.name=state.name.replace(/ · Seite \d+$/,'');resetDoc();status('Seite gewechselt – erneut kalibrieren')};
+async function loadDxf(f){const txt=await f.text();const lines=txt.replace(/\r/g,'').split('\n');const pairs=[];for(let i=0;i<lines.length-1;i+=2)pairs.push([Number(lines[i].trim()),lines[i+1].trim()]);const entities=[];let inEntities=false,current=null,verts=[];function num(o,k){return Number(o[k]??0)}function emit(){if(!current)return;const o=current.v,t=current.type;if(t==='LINE')entities.push({type:'line',a:{x:num(o,10),y:-num(o,20)},b:{x:num(o,11),y:-num(o,21)}});else if(t==='LWPOLYLINE'&&current.pts.length>1)entities.push({type:'poly',points:current.pts,closed:(num(o,70)&1)!==0});else if(t==='POLYLINE'&&verts.length>1)entities.push({type:'poly',points:verts,closed:(num(o,70)&1)!==0});else if(t==='CIRCLE')entities.push({type:'circle',x:num(o,10),y:-num(o,20),r:num(o,40)});else if(t==='ARC')entities.push({type:'arc',x:num(o,10),y:-num(o,20),r:num(o,40),start:num(o,50),end:num(o,51)});current=null}
+  for(let i=0;i<pairs.length;i++){const [code,value]=pairs[i];if(code===0&&value==='SECTION'&&pairs[i+1]?.[0]===2){inEntities=pairs[i+1][1]==='ENTITIES';i++;continue}if(code===0&&value==='ENDSEC'){emit();inEntities=false;continue}if(!inEntities)continue;if(code===0){if(value==='VERTEX'&&current?.type==='POLYLINE'){const o={};for(let j=i+1;j<pairs.length&&pairs[j][0]!==0;j++)o[pairs[j][0]]=pairs[j][1];verts.push({x:num(o,10),y:-num(o,20)});continue}if(value==='SEQEND')continue;emit();current={type:value,v:{},pts:[]};if(value==='POLYLINE')verts=[];continue}if(!current)continue;if(current.type==='LWPOLYLINE'){if(code===10)current.pts.push({x:Number(value),y:0});else if(code===20&&current.pts.length)current.pts.at(-1).y=-Number(value);else current.v[code]=value}else current.v[code]=value}emit();if(!entities.length)throw Error('Keine unterstützten DXF-Geometrien gefunden.');let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;for(const e of entities){const pts=e.type==='line'?[e.a,e.b]:e.type==='poly'?e.points:[{x:e.x-e.r,y:e.y-e.r},{x:e.x+e.r,y:e.y+e.r}];for(const p of pts){minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y)}}const pad=Math.max(15,(maxX-minX+maxY-minY)*.02);for(const e of entities){if(e.type==='line'){e.a.x-=minX-pad;e.a.y-=minY-pad;e.b.x-=minX-pad;e.b.y-=minY-pad}else if(e.type==='poly')e.points.forEach(p=>{p.x-=minX-pad;p.y-=minY-pad});else{e.x-=minX-pad;e.y-=minY-pad}}state.width=maxX-minX+pad*2;state.height=maxY-minY+pad*2;state.entities=entities;state.pdfCanvas=null;state.kind='dxf';$('pageSelect').style.display='none'}
+$('exportButton').onclick=()=>{const rows=[['Name','Typ','Abschnitt','Länge (m)']];for(const m of state.measurements){m.points.slice(1).forEach((p,i)=>rows.push([m.name,m.type==='route'?'Verlauf':'Strecke',String(i+1),fmt(Math.hypot(p.x-m.points[i].x,p.y-m.points[i].y)*state.metresPerUnit)]))}const csv='\ufeff'+rows.map(r=>r.map(s=>'"'+String(s).replaceAll('"','""')+'"').join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='messstrecken.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+themeReady=true;resize();
 </script>
 </body>
 </html>

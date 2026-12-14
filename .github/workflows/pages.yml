@@ -3,6 +3,7 @@ name: MELZER PDF Plan-Messwerkzeug nach GitHub Pages veröffentlichen
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -11,11 +12,12 @@ permissions:
   id-token: write
 
 concurrency:
-  group: github-pages
+  group: github-pages-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Repository auschecken
@@ -28,6 +30,8 @@ jobs:
         run: |
           mkdir -p site
           cp index.html site/
+          cp plan-messwerkzeug.html legacy.html melzer-logo.png site/
+          cp -R vendor site/
           cp -R shared site/
       - name: Pages-Artefakt hochladen
         uses: actions/upload-pages-artifact@v3
@@ -35,6 +39,7 @@ jobs:
           path: site
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -44,3 +49,16 @@ jobs:
       - name: GitHub Pages veröffentlichen
         id: deployment
         uses: actions/deploy-pages@v4
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+      - name: GitHub Release erstellen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" --title "MELZER Plan-Messwerkzeug $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
