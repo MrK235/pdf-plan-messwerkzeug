@@ -37,13 +37,13 @@ Der Darstellungsmodus folgt dem Navigator: **Auto → Hell → Dunkel**. Auto fo
 - PDF.js rendert den sichtbaren Ausschnitt bei jedem Zoom- oder Pan-Ende neu in der passenden Auflösung. Der Grundriss wurde bei 230 % im Browser angesehen. Laufende Renderaufträge werden beim nächsten Zoom abgebrochen, damit die Bedienung flüssig bleibt.
 - Der DXF-Importer muss neben LINE und LWPOLYLINE auch POLYLINE, ARC, CIRCLE sowie BLOCK/INSERT, ELLIPSE und SPLINE korrekt behandeln oder nicht unterstützte Elemente ausdrücklich melden. DXF-Einheiten, verschachtelte Blöcke und Bögen in Polylinien sind gesondert zu prüfen.
 - Dateiparsen und schweres Rendering laufen außerhalb der unmittelbaren Zeigerinteraktion. Canvas-Neuzeichnungen werden auf Animation Frames begrenzt. Mess-Overlays bleiben auch bei großen Dateien flüssig.
-- PDF.js und sein Worker liegen lokal unter `vendor/`. `start-local.cmd` startet den lokalen Node-Server; der PDF-Import benötigt kein CDN und kein Internet.
+- PDF.js und sein Worker liegen lokal unter `vendor/` (und eingebettet in `standalone.html`). Der PDF-Import benötigt kein CDN und kein Internet. Unter `file://` läuft PDF.js im Hauptthread (Worker-Fallback).
 
 ## 4. Layout für PC und Laptop
 
-- **Ab 1440 px:** Planfläche mit linker Projekt-/Kalibrierleiste und rechter Messliste; Werkzeuge nahe der Zeichenfläche.
-- **1024–1439 px:** schmalere Seitenleisten, kompaktere Werkzeugtexte, weiterhin große nutzbare Planfläche.
-- **Unter 1024 px:** Projekt- und Messliste als umschaltbare Panels; keine feste Mindestbreite, die horizontales Scrollen erzwingt.
+- **Ab 1100 px:** Planfläche mit rechter Messliste; Datei und Maßstab stehen in der Kopfzeile, Werkzeuge schweben über der Zeichenfläche.
+- **900–1100 px:** schmalere Messliste, Werkzeuge nur mit Symbol (Tooltip).
+- **Unter 900 px:** Messliste als ausfahrbares Panel; Kopfzeile in zwei Zeilen, keine feste Mindestbreite.
 - Bedienziele, Kontrast, Fokuszustände und Tastaturkürzel bleiben in allen Größen erkennbar.
 
 ## 5. Abnahme
@@ -59,6 +59,8 @@ Der Darstellungsmodus folgt dem Navigator: **Auto → Hell → Dunkel**. Auto fo
 | Browser-Neustart nach Projektsicherung | Kalibrierung, Namen und Messstrecken lassen sich wiederherstellen |
 | Referenzvergleich | Farben, Schriften, Abstände und Bausteine sind anhand der MELZER-Datei sichtbar abgeglichen |
 
-## Aktueller Prototyp und nächste Reihenfolge
+## Stand (v0.3.0)
 
-`plan-messwerkzeug.html` enthält Drag and Drop, PDF-/Basis-DXF-Anzeige, Kalibrierung, Zoom/Pan, Einzel- und Verlaufsmessung, Abschnittsliste und CSV-Export. Logo, beide Farbmodi und Stil der Bedienelemente sind an den Navigator angepasst; im Dark Mode sitzt das invertierte Logo wie in der Referenz auf einem blauen Rahmen. Die nächsten Änderungen in sinnvoller Reihenfolge: **(1)** Projektzustand und PDF-Seiten erhalten, **(2)** DXF-Vollständigkeit verbessern, **(3)** Punktbearbeitung und Rückgängig, **(4)** visueller und funktionaler Browserdurchgang mit echten DXF-Plänen.
+Umgesetzt: Projektzustand pro Seite mit Autosave, JSON-Sicherung und Rückgängig/Wiederholen; Bearbeiten (Auswählen, Punkte verschieben, Löschen, Rücktaste); Kalibrierung mit sichtbarer Referenzlinie, Papiermaßstab `1:x` (PDF) und DXF-Einheit; Fang auf DXF-Endpunkte und 45°-Raster; Touch-Bedienung; DXF mit Blöcken, Bögen, Splines, Ellipsen, Text und Meldung nicht unterstützter Elemente; Quelltext in `src/` mit Build und Unit-Tests.
+
+Noch offen: Punkte einfügen/löschen innerhalb einer bestehenden Messung, HATCH-Darstellung, Sichtprüfung mit echten DXF-Plänen und in Desktop-Chrome/Edge.

@@ -1,0 +1,14 @@
+{
+  "name": "melzer-plan-messwerkzeug",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "PDF- und DXF-Pläne lokal vermessen",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

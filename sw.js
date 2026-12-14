@@ -1,5 +1,10 @@
-const CACHE_NAME = 'melzer-plan-messwerkzeug-v1';
-const APP_SHELL = ['./index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'melzer-plan-messwerkzeug-v2';
+const APP_SHELL = [
+  './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
+  './melzer-logo.png', './vendor/pdf.mjs', './vendor/pdf.worker.mjs',
+];
+// Nur diese Navigationen dürfen offline auf index.html zurückfallen (nicht z. B. legacy.html).
+const APP_PATHS = new Set(['', 'index.html']);
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
@@ -14,8 +19,10 @@ self.addEventListener('activate', event => {
   })());
 });
 
+// Erst Netz, bei Ausfall Cache: Updates kommen sofort an, offline bleibt die App-Shell nutzbar.
 self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     try {
@@ -23,8 +30,11 @@ self.addEventListener('fetch', event => {
       if (response.ok) cache.put(event.request, response.clone());
       return response;
     } catch {
-      return await cache.match(event.request)
-        || (event.request.mode === 'navigate' ? await cache.match('./index.html') : Response.error());
+      const hit = await cache.match(event.request);
+      if (hit) return hit;
+      const name = url.pathname.split('/').pop();
+      if (event.request.mode === 'navigate' && APP_PATHS.has(name)) return (await cache.match('./index.html')) || Response.error();
+      return Response.error();
     }
   })());
 });
