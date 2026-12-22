@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathLength, polygonArea, parseDecimal, parseScale, metresPerUnitFromScale, scaleFromMetresPerUnit,
-  orthoConstrain, hitTest, SnapIndex, MM_PER_PDF_POINT } from '../src/js/geometry.js';
+  orthoConstrain, hitTest, SnapIndex, MM_PER_PDF_POINT, isAmbiguousNumber, selfIntersects, measuredArea } from '../src/js/geometry.js';
 import { buildCsv, safeFileName } from '../src/js/csv.js';
 
 test('Länge und Fläche', () => {
@@ -62,4 +62,47 @@ test('CSV: BOM, Semikolon, Summen, Seiten ohne Maßstab übersprungen', () => {
   assert.ok(text.includes('"Summe Länge";"";"";"10,00";"m"'));
   assert.deepEqual(skipped, [2]);
   assert.equal(safeFileName('Plan EG (v2).pdf'), 'Plan_EG_v2_');
+});
+
+test('Maßstab mit Tausenderpunkt ist nicht 1:1', () => {
+  assert.equal(parseScale('1:1.000'), 1000);
+  assert.equal(parseScale('2.500'), 2500);
+  assert.equal(parseScale('1:10.000'), 10000);
+  assert.equal(parseScale('1:2.5'), 2.5);
+  assert.equal(parseScale('1:2,5'), 2.5);
+  assert.ok(Number.isNaN(parseScale('1.2.3')));
+});
+
+test('Längen wie 1.200 gelten als mehrdeutig', () => {
+  assert.ok(isAmbiguousNumber('1.200'));
+  assert.ok(isAmbiguousNumber(' 12.500 '));
+  for (const t of ['1,200', '1.2', '0.500', '1200', '1.200,5', '1.2000']) assert.ok(!isAmbiguousNumber(t), t);
+});
+
+const poly = (...c) => c.map(([x, y]) => ({ x, y }));
+test('Überkreuzte Flächen werden erkannt', () => {
+  const bow = poly([0, 0], [10, 10], [10, 0], [0, 10]);
+  assert.ok(selfIntersects(bow));
+  assert.equal(measuredArea(bow), null);
+  // Kreuzung genau in einem doppelt besuchten bzw. auf einer Kante liegenden Eckpunkt
+  assert.ok(selfIntersects(poly([0, 0], [5, 5], [10, 10], [10, 0], [5, 5], [0, 10])));
+  assert.ok(selfIntersects(poly([0, 0], [5, 5], [10, 10], [10, 0], [0, 10])));
+});
+
+test('Gültige Flächen bleiben gültig', () => {
+  assert.equal(measuredArea(poly([0, 0], [10, 0], [10, 10], [0, 10])), 100);
+  assert.equal(measuredArea(poly([0, 0], [4, 0], [4, 2], [2, 2], [2, 4], [0, 4])), 12);
+  assert.equal(measuredArea(poly([0, 0], [5, 0], [10, 0], [10, 10])), 50); // Punkt auf gerader Kante
+  // Ausschnitt über eine doppelt durchlaufene Verbindungslinie: 100 − 4
+  const hole = poly([0, 0], [10, 0], [10, 10], [0, 10], [0, 0], [4, 4], [4, 6], [6, 6], [6, 4], [4, 4]);
+  assert.equal(measuredArea(hole), 96);
+});
+
+test('CSV: überkreuzte Fläche ohne Wert und nicht in der Summe', () => {
+  const area = (name, points) => ({ id: name, name, type: 'area', points });
+  const { text, crossed } = buildCsv({ planName: 'p', pages: [{ page: 1, mpu: 1, measurements: [
+    area('gut', poly([0, 0], [2, 0], [2, 2], [0, 2])), area('schlecht', poly([0, 0], [10, 10], [10, 0], [0, 9]))] }] });
+  assert.ok(text.includes('"schlecht";"Fläche";"überkreuzt – nicht gewertet";"";"m²"'));
+  assert.ok(text.includes('"Summe Fläche";"";"";"4,00";"m²"'));
+  assert.equal(crossed, 1);
 });

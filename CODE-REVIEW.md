@@ -1,6 +1,8 @@
 # Code-Review und UI/UX-Prüfung · Plan-Messwerkzeug v0.3.0
 
-Stand: 22.12.2026 · geprüfter Commit `6b2f443` · Der Quelltext wurde nicht verändert.
+Stand: 22.12.2026 · geprüfter Commit `6b2f443` (v0.3.0)
+
+> **Nachtrag v0.3.1:** Alle P1-Befunde sind behoben: F1–F10, U1, U2 und S1. Alle Korrekturen außer S1 sind in Chromium oder mit Unit-Tests nachgeprüft. Die folgenden Abschnitte und Zeilennummern beschreiben den Stand vor der Korrektur. Die P2- und P3-Befunde sind weiter offen. Zu S1: `legacy.html` bleibt online, die Codeausführung über PDFs ist mit `isEvalSupported: false` abgeschaltet. Bibliotheken lädt die Seite weiterhin von cdnjs und esm.sh.
 
 ## 1. Ergebnis
 

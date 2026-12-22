@@ -1,4 +1,4 @@
-import { fmt, pathLength, polygonArea, dist } from './geometry.js';
+import { fmt, pathLength, measuredArea, dist } from './geometry.js';
 
 const quote = s => '"' + String(s).replaceAll('"', '""') + '"';
 
@@ -9,6 +9,7 @@ const quote = s => '"' + String(s).replaceAll('"', '""') + '"';
 export function buildCsv({ planName, pages, scaleLabel = {} }) {
   const rows = [['Plan', 'Seite', 'Maßstab', 'Name', 'Typ', 'Abschnitt', 'Wert', 'Einheit']];
   const skipped = [];
+  let crossed = 0;
   for (const { page, measurements, mpu } of pages) {
     if (!measurements.length) continue;
     if (!mpu) { skipped.push(page); continue; }
@@ -17,7 +18,13 @@ export function buildCsv({ planName, pages, scaleLabel = {} }) {
     const base = [planName, page, label];
     for (const m of measurements) {
       if (m.type === 'area') {
-        const a = polygonArea(m.points) * mpu * mpu;
+        const units = measuredArea(m.points);
+        if (units === null) {
+          crossed++;
+          rows.push([...base, m.name, 'Fläche', 'überkreuzt – nicht gewertet', '', 'm²']);
+          continue;
+        }
+        const a = units * mpu * mpu;
         sumArea += a;
         rows.push([...base, m.name, 'Fläche', '', fmt(a), 'm²']);
       } else {
@@ -32,7 +39,7 @@ export function buildCsv({ planName, pages, scaleLabel = {} }) {
     rows.push([...base, 'Summe Fläche', '', '', fmt(sumArea), 'm²']);
   }
   const text = '﻿' + rows.map(r => r.map(quote).join(';')).join('\r\n');
-  return { text, skipped };
+  return { text, skipped, crossed };
 }
 
 export function safeFileName(name) {

@@ -74,3 +74,14 @@ test('Fehler: leer und binär', () => {
   assert.throws(() => parseDxf(dxf(sec('ENTITIES'), eof)), /Keine darstellbare/);
   assert.throws(() => parseDxf('AutoCAD Binary DXF\r\n'), /Binäre/);
 });
+
+test('Rahmen richtet sich nach der Plangröße, Koordinaten bleiben mit alten Projekten vereinbar', () => {
+  const plan = (w, h) => parseDxf(dxf(sec('ENTITIES', ent('LINE', ['10', '0', '20', '0', '11', w, '21', h])), eof));
+  const m = plan('20', '12');       // Zeichnung in Metern
+  assert.ok(m.width < 22 && m.height < 14);
+  assert.ok(Math.abs(m.x + m.width / 2 - 25) < 1e-9);   // mittig um die Geometrie
+  assert.equal(Math.min(m.paths[0].pts[0], m.paths[0].pts[2]), 15); // Versatz wie in v0.3.0
+  const mm = plan('120000', '60000');
+  assert.equal(mm.x, 0);
+  assert.equal(mm.y, 0);
+});

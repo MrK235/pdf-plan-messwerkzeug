@@ -1,14 +1,15 @@
 // Planfläche: Ansicht (Zoom/Verschieben), Zeichnen und Zeigerbedienung.
 import { state, pageData, metresPerUnit, currentCal, addMeasurement, checkpoint, touch } from './store.js';
-import { fmt, dist, pathLength, polygonArea, orthoConstrain, hitTest } from './geometry.js';
+import { fmt, dist, pathLength, measuredArea, orthoConstrain, hitTest } from './geometry.js';
 
-export const MIN_ZOOM = 0.02, MAX_ZOOM = 32;
+const MIN_ZOOM = 0.02, MAX_ZOOM = 32;
 const MEASURING = new Set(['calibrate', 'distance', 'route', 'area']);
 
 let canvas, ctx, work, pdfView, hooks;
 let colors = {};
 let raf = 0;
 let space = false;
+let dprQuery = null;
 
 export const isMeasuring = () => MEASURING.has(state.mode);
 const dpr = () => window.devicePixelRatio || 1;
@@ -18,6 +19,7 @@ export function init(opts) {
   ctx = canvas.getContext('2d');
   refreshColors();
   new ResizeObserver(resize).observe(work);
+  watchPixelRatio();
   bindPointer();
 }
 
@@ -25,8 +27,8 @@ export function refreshColors() {
   const cs = getComputedStyle(document.documentElement);
   const v = n => cs.getPropertyValue(n).trim();
   colors = {
-    distance: v('--m-distance'), route: v('--m-route'), area: v('--m-area'), cal: v('--m-cal'),
-    labelBg: v('--m-label-bg'), labelInk: v('--m-label-ink'), paper: v('--paper'),
+    distance: v('--p-distance'), route: v('--p-route'), area: v('--p-area'), cal: v('--p-cal'), error: v('--p-error'),
+    labelBg: v('--p-label-bg'), labelInk: v('--p-label-ink'), paper: v('--paper'),
     dxfLine: v('--dxf-line'), dxfText: v('--dxf-text'), ink: v('--ink-strong'), muted: v('--muted'),
   };
   requestDraw();
@@ -39,11 +41,25 @@ export function requestDraw() {
 export const workSize = () => ({ w: work.clientWidth, h: work.clientHeight });
 
 function resize() {
-  const d = dpr(), { w, h } = workSize();
-  canvas.width = Math.round(w * d);
-  canvas.height = Math.round(h * d);
+  syncBacking();
   requestDraw();
   pdfView.schedule();
+}
+
+/** Auflösung der Zeichenfläche an Größe und Pixeldichte angleichen; true, wenn sie sich geändert hat. */
+function syncBacking() {
+  const d = dpr(), { w, h } = workSize();
+  const cw = Math.round(w * d), ch = Math.round(h * d);
+  if (canvas.width === cw && canvas.height === ch) return false;
+  canvas.width = cw;
+  canvas.height = ch;
+  return true;
+}
+
+/** Fenster auf einen Monitor mit anderer Skalierung gezogen: Die CSS-Größe kann dabei gleich bleiben. */
+function watchPixelRatio() {
+  dprQuery = matchMedia(`(resolution: ${dpr()}dppx)`);
+  dprQuery.addEventListener('change', () => { resize(); watchPixelRatio(); }, { once: true });
 }
 
 // ---- Ansicht -----------------------------------------------------------------
@@ -53,22 +69,36 @@ export function toPlan(e) {
 }
 const toScreen = p => ({ x: state.view.ox + p.x * state.view.zoom, y: state.view.oy + p.y * state.view.zoom });
 
+/** Zoom, bei dem der ganze Plan sichtbar ist. DXF-Einheiten sind beliebig, daher dort ohne feste Obergrenze. */
+function fitZoom() {
+  const d = state.doc, { w, h } = workSize();
+  const pad = Math.min(65, Math.max(16, w * 0.06));
+  const z = Math.min(Math.max(w - pad * 2, 1) / d.width, Math.max(h - pad * 2, 1) / d.height);
+  return d.kind === 'dxf' ? z : Math.min(z, 3);
+}
+
+/** Zoom auf den für diesen Plan sinnvollen Bereich begrenzen (bei DXF relativ zur Plangröße). */
+function clampZoom(z) {
+  const f = state.doc ? fitZoom() : 1;
+  const [min, max] = state.doc?.kind === 'dxf' ? [f / 4, f * 500] : [Math.min(MIN_ZOOM, f), MAX_ZOOM];
+  return Math.max(min, Math.min(max, z));
+}
+
 export function fit() {
   const d = state.doc;
   if (!d) return;
   const { w, h } = workSize();
-  const pad = Math.min(65, Math.max(16, w * 0.06));
   const v = state.view;
-  v.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min((w - pad * 2) / d.width, (h - pad * 2) / d.height, 3)));
-  v.ox = (w - d.width * v.zoom) / 2;
-  v.oy = (h - d.height * v.zoom) / 2;
+  v.zoom = clampZoom(fitZoom());
+  v.ox = (w - d.width * v.zoom) / 2 - (d.x || 0) * v.zoom;
+  v.oy = (h - d.height * v.zoom) / 2 - (d.y || 0) * v.zoom;
   requestDraw();
   pdfView.schedule();
 }
 
 export function setZoom(next, x = work.clientWidth / 2, y = work.clientHeight / 2) {
   const v = state.view;
-  next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, next));
+  next = clampZoom(next);
   const wx = (x - v.ox) / v.zoom, wy = (y - v.oy) / v.zoom;
   v.zoom = next;
   v.ox = x - wx * next;
@@ -103,7 +133,9 @@ export function finishDraft() {
   const need = mode === 'route' ? 2 : 3;
   if (state.draft.length >= need) {
     const m = addMeasurement(mode, state.draft);
-    hooks.status(`${m.name} erfasst`);
+    hooks.status(mode === 'area' && measuredArea(m.points) === null
+      ? `${m.name}: Umriss überkreuzt sich – Punkte mit „Auswählen“ korrigieren`
+      : `${m.name} erfasst`);
   } else hooks.status(mode === 'area' ? 'Eine Fläche benötigt mindestens drei Eckpunkte' : 'Ein Verlauf benötigt mindestens zwei Punkte');
   state.draft = [];
   hooks.draftChanged();
@@ -142,8 +174,10 @@ function place(p) {
   requestDraw();
 }
 
-function resolve(e) {
+/** Zeigerposition in Plankoordinaten mit 45°-Raster bzw. Fang; grab = Abstand Zeiger–Punkt beim Ziehen. */
+function resolve(e, grab = { x: 0, y: 0 }) {
   let p = toPlan(e), snapped = false;
+  p = { x: p.x - grab.x, y: p.y - grab.y };
   if (e.shiftKey && state.draft.length) p = orthoConstrain(state.draft.at(-1), p);
   else if (state.doc?.snapIndex && !e.altKey) {
     const s = state.doc.snapIndex.nearest(p, 10 / state.view.zoom);
@@ -182,7 +216,13 @@ function bindPointer() {
       const hit = hitTest(pageData().measurements, toPlan(e), (e.pointerType === 'touch' ? 18 : 10) / v.zoom);
       state.selected = hit?.id ?? null;
       hooks.selectionChanged();
-      if (hit && hit.vertex >= 0) drag = { type: 'vertex', id: hit.id, index: hit.vertex, moved: false };
+      if (hit && hit.vertex >= 0) {
+        const at = pageData().measurements.find(m => m.id === hit.id).points[hit.vertex], p = toPlan(e);
+        drag = {
+          type: 'vertex', id: hit.id, index: hit.vertex, moved: false, x: e.clientX, y: e.clientY,
+          slop: e.pointerType === 'touch' ? 8 : 4, grab: { x: p.x - at.x, y: p.y - at.y },
+        };
+      }
       else if (!hit) pan();
       requestDraw();
       return;
@@ -198,7 +238,7 @@ function bindPointer() {
       const [a, b] = [...pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       const r = canvas.getBoundingClientRect();
-      const nz = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, gesture.zoom * d / gesture.d));
+      const nz = clampZoom(gesture.zoom * d / gesture.d);
       const wx = (gesture.mx - r.left - gesture.ox) / gesture.zoom, wy = (gesture.my - r.top - gesture.oy) / gesture.zoom;
       v.zoom = nz;
       v.ox = mx - r.left - wx * nz;
@@ -216,8 +256,13 @@ function bindPointer() {
     if (drag?.type === 'vertex') {
       const m = pageData().measurements.find(x => x.id === drag.id);
       if (!m) return;
-      if (!drag.moved) { checkpoint(); drag.moved = true; }
-      const p = resolve(e);
+      if (!drag.moved) {
+        // Ein Klick mit leichtem Zittern wählt nur aus und darf die Messung nicht verändern.
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < drag.slop) return;
+        checkpoint();
+        drag.moved = true;
+      }
+      const p = resolve(e, drag.grab);
       m.points[drag.index] = { x: p.x, y: p.y };
       requestDraw();
       return;
@@ -278,14 +323,32 @@ function dot(p, color, r = 4, halo = false) {
   ctx.stroke();
 }
 
+function areaText(pts, mpu) {
+  const a = measuredArea(pts);
+  return a === null ? 'überkreuzt' : fmt(a * mpu * mpu) + ' m²';
+}
+
 function labelText(m, mpu) {
+  if (m.type === 'area' && measuredArea(m.points) === null) return 'überkreuzt';
   if (!mpu) return 'nicht kalibriert';
-  return m.type === 'area' ? fmt(polygonArea(m.points) * mpu * mpu) + ' m²' : fmt(pathLength(m.points) * mpu) + ' m';
+  return m.type === 'area' ? areaText(m.points, mpu) : fmt(pathLength(m.points) * mpu) + ' m';
+}
+
+/** Aktuellen Pfad mit hellem Saum zeichnen, damit er sich von Planlinien abhebt. */
+function strokeWithHalo(color, width) {
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,.8)';
+  ctx.lineWidth = width + 3;
+  ctx.stroke();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
 }
 
 function draw() {
   const d = dpr(), { w, h } = workSize();
   if (!w || !h) return;
+  if (syncBacking()) pdfView.schedule();
   ctx.setTransform(d, 0, 0, d, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const doc = state.doc, v = state.view;
@@ -310,7 +373,7 @@ function draw() {
   else drawDemo(doc);
   ctx.restore();
   drawOverlay(w, h);
-  zl.textContent = Math.round(v.zoom * (doc.kind === 'pdf' ? 96 / 72 : 1) * 100) + ' %';
+  zl.textContent = Math.round((doc.kind === 'dxf' ? v.zoom / fitZoom() : v.zoom * (doc.kind === 'pdf' ? 96 / 72 : 1)) * 100) + ' %';
 }
 
 function drawPdf(doc) {
@@ -335,7 +398,7 @@ function drawPdf(doc) {
 function drawDxf(doc, w, h) {
   const v = state.view;
   ctx.fillStyle = colors.paper;
-  ctx.fillRect(0, 0, doc.width, doc.height);
+  ctx.fillRect(doc.x, doc.y, doc.width, doc.height);
   ctx.strokeStyle = colors.dxfLine;
   ctx.lineWidth = 1 / v.zoom;
   ctx.lineJoin = 'round';
@@ -439,23 +502,18 @@ function drawOverlay(W, H) {
   }
 
   for (const m of pageData().measurements) {
-    const sel = m.id === state.selected, color = mcolor(m.type);
+    const sel = m.id === state.selected;
+    const color = m.type === 'area' && measuredArea(m.points) === null ? colors.error : mcolor(m.type);
     if (m.type === 'area') {
       pathOn(m.points, true);
       ctx.globalAlpha = sel ? 0.3 : 0.13;
       ctx.fillStyle = color;
       ctx.fill();
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = sel ? 4 : 2.5;
-      ctx.lineJoin = 'round';
-      ctx.stroke();
+      strokeWithHalo(color, sel ? 4 : 2.5);
     } else {
       pathOn(m.points, false);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = sel ? 4.5 : 2.5;
-      ctx.lineJoin = ctx.lineCap = 'round';
-      ctx.stroke();
+      strokeWithHalo(color, sel ? 4.5 : 2.5);
     }
     m.points.forEach(p => dot(p, color, sel ? 6 : 3.8, sel));
     let anchor;
@@ -482,7 +540,7 @@ function drawOverlay(W, H) {
     state.draft.forEach((p, i) => dot(p, color, i === 0 && state.mode === 'area' ? 6.5 : 4));
     if (state.hover) {
       let text;
-      if (state.mode === 'area') text = mpu && state.draft.length >= 2 ? fmt(polygonArea(pts) * mpu * mpu) + ' m²' : 'Zum Start klicken, um zu schließen';
+      if (state.mode === 'area') text = mpu && state.draft.length >= 2 ? areaText(pts, mpu) : 'Zum Start klicken, um zu schließen';
       else text = mpu ? fmt(pathLength(pts) * mpu) + ' m' : state.mode === 'calibrate' ? 'Zweiten Punkt setzen' : 'Punkt setzen';
       if (state.mode === 'area' && state.draft.length < 3) text = 'Punkt setzen';
       label(toScreen(state.hover), text, color);

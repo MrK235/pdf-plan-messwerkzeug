@@ -61,9 +61,11 @@ const allMeasurements = () => pageData().measurements;
 
 // ---- Änderungen ---------------------------------------------------------------
 let saveTimer = 0;
+let unsaved = false;   // Änderungen, die noch nicht im Browserspeicher stehen
 /** Nach jeder Datenänderung aufrufen: markiert, speichert automatisch und benachrichtigt die Oberfläche. */
 export function touch(quiet = false) {
   state.dirty = hasMeasurements();
+  unsaved = true;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 400);
   if (!quiet) notify();
@@ -106,6 +108,8 @@ export function setCalibration(cal, allPages = false) {
 }
 
 export function resetDocument(doc) {
+  saveNow();   // offene Änderungen des bisherigen Plans sichern
+  unsaved = false;
   state.doc = doc;
   state.page = 1;
   state.pages = {};
@@ -162,13 +166,15 @@ export function applyProject(parsed) {
 
 export const projectKeyFor = file => `${file.name}|${file.size}|${file.lastModified}`;
 
+/** Schreibt nur nach echten Änderungen: Ein frisch geöffneter, leerer Plan darf den gespeicherten Stand nicht löschen. */
 export function saveNow() {
   clearTimeout(saveTimer);
   const d = state.doc;
-  if (!d?.key) return;
+  if (!d?.key || !unsaved) return;
   try {
     if (hasMeasurements() || Object.values(state.pages).some(p => p.cal)) localStorage.setItem(STORAGE_PREFIX + d.key, JSON.stringify(serialize()));
     else localStorage.removeItem(STORAGE_PREFIX + d.key);
+    unsaved = false;
   } catch { /* Speicher voll oder gesperrt: Export per Datei bleibt möglich */ }
 }
 
