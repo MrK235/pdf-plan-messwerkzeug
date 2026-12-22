@@ -22,6 +22,45 @@ export const polygonArea = pts => {
   return Math.abs(s) / 2;
 };
 
+const side = (a, b, p) => Math.sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
+const same = (a, b) => a.x === b.x && a.y === b.y;
+
+/** Kreuzen sich zwei Wege (a–v–b und c–v–d) im gemeinsamen Punkt v? Bloßes Berühren zählt nicht. */
+function crossesAt(v, a, b, c, d) {
+  const angle = p => Math.atan2(p.y - v.y, p.x - v.x);
+  const from = angle(a), turn = p => (angle(p) - from + 4 * Math.PI) % (2 * Math.PI);
+  const B = turn(b), C = turn(c), D = turn(d), eps = 1e-9;
+  const tied = (p, q) => Math.abs(p - q) < eps || Math.abs(p - q) > 2 * Math.PI - eps;
+  if ([C, D].some(t => tied(t, 0) || tied(t, B))) return false;
+  return (C < B) !== (D < B);
+}
+
+/**
+ * Kreuzt sich der Umriss selbst? Dann heben sich Teilflächen auf und der Flächenwert ist falsch.
+ * Berührungen und doppelt durchlaufene Kanten (Ausschnitt über eine Verbindungslinie) sind erlaubt.
+ */
+export function selfIntersects(points) {
+  const pts = points.filter((p, i) => !same(p, points[(i + 1) % points.length]));
+  const n = pts.length, at = i => pts[(i + n) % n];
+  for (let i = 0; i < n; i++) {
+    const a = at(i), b = at(i + 1);
+    for (let j = 0; j < n; j++) {
+      const c = at(j), d = at(j + 1);
+      if (j > i) {
+        if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+        if (same(a, c) && crossesAt(a, at(i - 1), b, at(j - 1), d)) return true;
+      }
+      // Eckpunkt a liegt genau auf der Kante c–d und der Umriss wechselt dort die Seite.
+      const onEdge = side(c, d, a) === 0 && (a.x - c.x) * (a.x - d.x) + (a.y - c.y) * (a.y - d.y) < 0;
+      if (onEdge && side(c, d, at(i - 1)) * side(c, d, b) < 0) return true;
+    }
+  }
+  return false;
+}
+
+/** Fläche in Planeinheiten² oder null, wenn sich der Umriss überkreuzt. */
+export const measuredArea = pts => (selfIntersects(pts) ? null : polygonArea(pts));
+
 /** Zahl mit Komma oder Punkt, optional mit Tausenderpunkt ("1.234,5"). */
 export function parseDecimal(text) {
   let s = String(text ?? '').trim().replace(/\s/g, '');
@@ -30,10 +69,13 @@ export function parseDecimal(text) {
   return /^[+-]?\d*\.?\d+(e[+-]?\d+)?$/i.test(s) ? Number(s) : NaN;
 }
 
-/** "1:50", "1 : 50" oder "50" -> 50; sonst NaN. */
+/** "1.200" kann 1,2 oder 1200 heißen – bei Längen nachfragen statt raten. */
+export const isAmbiguousNumber = text => /^[1-9]\d{0,2}\.\d{3}$/.test(String(text ?? '').trim());
+
+/** "1:50", "1 : 50" oder "50" -> 50, "1:1.000" -> 1000 (Tausenderpunkt); sonst NaN. */
 export function parseScale(text) {
-  const m = String(text ?? '').trim().match(/^(?:1\s*:\s*)?(\d+(?:[.,]\d+)?)$/);
-  const v = m ? parseDecimal(m[1]) : NaN;
+  const m = String(text ?? '').trim().match(/^(?:1\s*:\s*)?(\d[\d.,]*)$/);
+  const v = !m ? NaN : parseDecimal(/^[1-9]\d{0,2}(\.\d{3})+$/.test(m[1]) ? m[1].replaceAll('.', '') : m[1]);
   return v > 0 ? v : NaN;
 }
 

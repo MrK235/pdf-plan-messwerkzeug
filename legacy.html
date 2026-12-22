@@ -578,7 +578,7 @@
       setStatus('Lade PDF …', 'active');
       try {
         const buf = await file.arrayBuffer();
-        pdfDoc = await pdfjsLib.getDocument({data: buf}).promise;
+        pdfDoc = await pdfjsLib.getDocument({data: buf, isEvalSupported: false}).promise;
       } catch (e) { setStatus('PDF-Fehler: ' + e.message, 'warn'); return; }
       fileType = 'pdf'; dxfData = null;
       currentPage = 1; measurements = []; calibration = null;

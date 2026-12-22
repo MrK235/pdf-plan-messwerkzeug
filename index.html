@@ -45,13 +45,18 @@
   --workspace: #e9edf2;
   --grid: rgba(120, 135, 160, .18);
   --scrim: rgba(28, 43, 80, .45);
-  /* Messfarben (Canvas liest diese Variablen) */
+  /* Messfarben der Liste (folgen dem Farbschema) */
   --m-distance: #273a69;
   --m-route: #0e7490;
   --m-area: #147258;
-  --m-cal: #b45309;
-  --m-label-bg: #fff;
-  --m-label-ink: #1c2b50;
+  /* Farben auf dem Plan (Canvas): Das Papier ist auch im Dunkelmodus hell, daher hier nicht überschreiben. */
+  --p-distance: #273a69;
+  --p-route: #0e7490;
+  --p-area: #147258;
+  --p-cal: #b45309;
+  --p-error: #b42318;
+  --p-label-bg: #fff;
+  --p-label-ink: #1c2b50;
   --paper: #fff;
   --dxf-line: #5b6f7a;
   --dxf-text: #3d4f5a;
@@ -82,9 +87,6 @@ html[data-theme="dark"] {
   --m-distance: #9fb2db;
   --m-route: #5fd0e6;
   --m-area: #6fd0ad;
-  --m-cal: #f0b35a;
-  --m-label-bg: #171e29;
-  --m-label-ink: #eef3ff;
   --paper: #f4f6f4;
   --dxf-line: #51636e;
   --dxf-text: #3d4f5a;
@@ -101,7 +103,7 @@ button { cursor: pointer; }
 
 /* Layout */
 .app { height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) 32px; }
-main { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; position: relative; }
+main { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; position: relative; overflow: hidden; /* sonst verbreitert die ausgelagerte Messliste mobil die Seite */ }
 
 /* Kopfzeile */
 .app-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 20px; background: var(--panel); border-top: 5px solid var(--brand); border-bottom: 1px solid var(--line); }
@@ -189,12 +191,13 @@ h2 { margin: 2px 0 0; font-size: 19px; color: var(--ink-strong); letter-spacing:
 .delete { border: 0; background: none; color: var(--muted); padding: 6px; border-radius: 6px; display: grid; place-items: center; }
 .delete:hover { color: var(--danger); background: var(--panel); }
 .measure-body { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; margin-top: 4px; padding: 6px 0 0; border: 0; background: none; text-align: left; color: var(--muted); font-size: 13px; }
-.measure-body b { font-size: 17px; color: var(--ink-strong); }
+.measure-body b { white-space: nowrap; font-size: 17px; color: var(--ink-strong); }
+.measure-body .crossed { color: var(--danger); }
 .segments { display: grid; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .segments div { display: flex; justify-content: space-between; }
-.side-footer { padding: 14px 18px 16px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--panel); display: grid; gap: 8px; }
+.side-footer { grid-template-columns: minmax(0, 1fr); padding: 14px 18px 16px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--panel); display: grid; gap: 8px; }
 .side-footer .btn { width: 100%; }
-.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .btn-row .btn { padding-inline: 8px; font-size: 13px; }
 
 footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px; background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; }
@@ -228,6 +231,7 @@ dialog label:not(.check) { display: block; font-size: 13px; font-weight: 600; co
   .brand-logo { width: 116px; }
   .head-chip { max-width: 210px; padding: 5px 10px; }
 }
+@media (min-width: 901px) and (max-width: 1100px) { .btn-row .ic { display: none; } }
 @media (max-width: 900px) {
   .app { grid-template-rows: auto minmax(0, 1fr) 32px; }
   .app-header { flex-wrap: wrap; padding: 8px 12px; row-gap: 8px; }
@@ -464,8 +468,10 @@ function redo() {
 }
 var allMeasurements = () => pageData().measurements;
 var saveTimer = 0;
+var unsaved = false;
 function touch(quiet = false) {
   state.dirty = hasMeasurements();
+  unsaved = true;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 400);
   if (!quiet) notify();
@@ -503,6 +509,8 @@ function setCalibration(cal, allPages = false) {
   touch();
 }
 function resetDocument(doc) {
+  saveNow();
+  unsaved = false;
   state.doc = doc;
   state.page = 1;
   state.pages = {};
@@ -557,10 +565,11 @@ var projectKeyFor = (file) => `${file.name}|${file.size}|${file.lastModified}`;
 function saveNow() {
   clearTimeout(saveTimer);
   const d = state.doc;
-  if (!d?.key) return;
+  if (!d?.key || !unsaved) return;
   try {
     if (hasMeasurements() || Object.values(state.pages).some((p) => p.cal)) localStorage.setItem(STORAGE_PREFIX + d.key, JSON.stringify(serialize()));
     else localStorage.removeItem(STORAGE_PREFIX + d.key);
+    unsaved = false;
   } catch {
   }
 }
@@ -596,15 +605,44 @@ var polygonArea = (pts) => {
   }
   return Math.abs(s) / 2;
 };
+var side = (a, b, p) => Math.sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
+var same = (a, b) => a.x === b.x && a.y === b.y;
+function crossesAt(v, a, b, c, d) {
+  const angle = (p) => Math.atan2(p.y - v.y, p.x - v.x);
+  const from = angle(a), turn = (p) => (angle(p) - from + 4 * Math.PI) % (2 * Math.PI);
+  const B = turn(b), C = turn(c), D = turn(d), eps = 1e-9;
+  const tied = (p, q) => Math.abs(p - q) < eps || Math.abs(p - q) > 2 * Math.PI - eps;
+  if ([C, D].some((t) => tied(t, 0) || tied(t, B))) return false;
+  return C < B !== D < B;
+}
+function selfIntersects(points) {
+  const pts = points.filter((p, i) => !same(p, points[(i + 1) % points.length]));
+  const n = pts.length, at = (i) => pts[(i + n) % n];
+  for (let i = 0; i < n; i++) {
+    const a = at(i), b = at(i + 1);
+    for (let j = 0; j < n; j++) {
+      const c = at(j), d = at(j + 1);
+      if (j > i) {
+        if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+        if (same(a, c) && crossesAt(a, at(i - 1), b, at(j - 1), d)) return true;
+      }
+      const onEdge = side(c, d, a) === 0 && (a.x - c.x) * (a.x - d.x) + (a.y - c.y) * (a.y - d.y) < 0;
+      if (onEdge && side(c, d, at(i - 1)) * side(c, d, b) < 0) return true;
+    }
+  }
+  return false;
+}
+var measuredArea = (pts) => selfIntersects(pts) ? null : polygonArea(pts);
 function parseDecimal(text) {
   let s = String(text ?? "").trim().replace(/\s/g, "");
   if (!s) return NaN;
   if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
   return /^[+-]?\d*\.?\d+(e[+-]?\d+)?$/i.test(s) ? Number(s) : NaN;
 }
+var isAmbiguousNumber = (text) => /^[1-9]\d{0,2}\.\d{3}$/.test(String(text ?? "").trim());
 function parseScale(text) {
-  const m = String(text ?? "").trim().match(/^(?:1\s*:\s*)?(\d+(?:[.,]\d+)?)$/);
-  const v = m ? parseDecimal(m[1]) : NaN;
+  const m = String(text ?? "").trim().match(/^(?:1\s*:\s*)?(\d[\d.,]*)$/);
+  const v = !m ? NaN : parseDecimal(/^[1-9]\d{0,2}(\.\d{3})+$/.test(m[1]) ? m[1].replaceAll(".", "") : m[1]);
   return v > 0 ? v : NaN;
 }
 var metresPerUnitFromScale = (unitMm, denominator) => unitMm / 1e3 * denominator;
@@ -1017,6 +1055,7 @@ function parseDxf(text) {
   for (const p of paths) for (let i = 0; i < p.pts.length; i += 2) grow(p.pts[i], p.pts[i + 1]);
   for (const t of texts) grow(t.x, t.y);
   const pad = Math.max(15, (maxX - minX + maxY - minY) * 0.02);
+  const margin = (maxX - minX + maxY - minY) * 0.02 || 1;
   const dx = pad - minX, dy = pad - minY;
   for (const p of paths) for (let i = 0; i < p.pts.length; i += 2) {
     p.pts[i] += dx;
@@ -1035,8 +1074,10 @@ function parseDxf(text) {
     paths,
     texts,
     snap,
-    width: maxX - minX + pad * 2,
-    height: maxY - minY + pad * 2,
+    x: pad - margin,
+    y: pad - margin,
+    width: maxX - minX + margin * 2,
+    height: maxY - minY + margin * 2,
     unitMm,
     unsupported,
     unsupportedCount: Object.values(unsupported).reduce((a, b) => a + b, 0),
@@ -1050,6 +1091,7 @@ var quote = (s) => '"' + String(s).replaceAll('"', '""') + '"';
 function buildCsv({ planName, pages, scaleLabel = {} }) {
   const rows = [["Plan", "Seite", "Ma\xDFstab", "Name", "Typ", "Abschnitt", "Wert", "Einheit"]];
   const skipped = [];
+  let crossed = 0;
   for (const { page, measurements, mpu } of pages) {
     if (!measurements.length) continue;
     if (!mpu) {
@@ -1061,7 +1103,13 @@ function buildCsv({ planName, pages, scaleLabel = {} }) {
     const base = [planName, page, label];
     for (const m of measurements) {
       if (m.type === "area") {
-        const a = polygonArea(m.points) * mpu * mpu;
+        const units = measuredArea(m.points);
+        if (units === null) {
+          crossed++;
+          rows.push([...base, m.name, "Fl\xE4che", "\xFCberkreuzt \u2013 nicht gewertet", "", "m\xB2"]);
+          continue;
+        }
+        const a = units * mpu * mpu;
         sumArea += a;
         rows.push([...base, m.name, "Fl\xE4che", "", fmt(a), "m\xB2"]);
       } else {
@@ -1075,7 +1123,7 @@ function buildCsv({ planName, pages, scaleLabel = {} }) {
     rows.push([...base, "Summe Fl\xE4che", "", "", fmt(sumArea), "m\xB2"]);
   }
   const text = "\uFEFF" + rows.map((r) => r.map(quote).join(";")).join("\r\n");
-  return { text, skipped };
+  return { text, skipped, crossed };
 }
 function safeFileName(name) {
   return String(name || "plan").replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}._-]+/gu, "_").slice(0, 80) || "plan";
@@ -1139,6 +1187,7 @@ var PdfView = class {
     this.onRaster = onRaster;
     this.pdf = null;
     this.page = 1;
+    this.pageRequest = 0;
     this.canvas = null;
     this.raster = null;
     this.revision = 0;
@@ -1168,6 +1217,7 @@ var PdfView = class {
   }
   async close() {
     this.cancel();
+    this.pageRequest++;
     this.canvas = this.raster = null;
     const old = this.pdf;
     this.pdf = null;
@@ -1182,12 +1232,23 @@ var PdfView = class {
     this.task?.cancel();
     this.task = null;
   }
-  /** Wechselt die Seite und liefert deren Größe in Planeinheiten. */
+  /**
+   * Wechselt die Seite und liefert deren Größe in Planeinheiten – oder null, wenn inzwischen
+   * eine andere Seite angefordert wurde. Bis zum Erfolg bleibt die bisherige Seite aktiv.
+   */
   async setPage(n) {
+    const request = ++this.pageRequest;
+    let page;
+    try {
+      page = await this.pdf.getPage(n);
+    } catch (err) {
+      if (request !== this.pageRequest) return null;
+      throw err;
+    }
+    if (request !== this.pageRequest) return null;
     this.cancel();
     this.page = n;
     this.canvas = this.raster = null;
-    const page = await this.pdf.getPage(n);
     const vp = page.getViewport({ scale: 1 });
     return { width: vp.width, height: vp.height };
   }
@@ -1242,6 +1303,7 @@ var hooks;
 var colors = {};
 var raf = 0;
 var space = false;
+var dprQuery = null;
 var isMeasuring = () => MEASURING.has(state.mode);
 var dpr = () => window.devicePixelRatio || 1;
 function init(opts) {
@@ -1249,18 +1311,20 @@ function init(opts) {
   ctx = canvas.getContext("2d");
   refreshColors();
   new ResizeObserver(resize).observe(work);
+  watchPixelRatio();
   bindPointer();
 }
 function refreshColors() {
   const cs = getComputedStyle(document.documentElement);
   const v = (n) => cs.getPropertyValue(n).trim();
   colors = {
-    distance: v("--m-distance"),
-    route: v("--m-route"),
-    area: v("--m-area"),
-    cal: v("--m-cal"),
-    labelBg: v("--m-label-bg"),
-    labelInk: v("--m-label-ink"),
+    distance: v("--p-distance"),
+    route: v("--p-route"),
+    area: v("--p-area"),
+    cal: v("--p-cal"),
+    error: v("--p-error"),
+    labelBg: v("--p-label-bg"),
+    labelInk: v("--p-label-ink"),
     paper: v("--paper"),
     dxfLine: v("--dxf-line"),
     dxfText: v("--dxf-text"),
@@ -1277,32 +1341,55 @@ function requestDraw() {
 }
 var workSize = () => ({ w: work.clientWidth, h: work.clientHeight });
 function resize() {
-  const d = dpr(), { w, h } = workSize();
-  canvas.width = Math.round(w * d);
-  canvas.height = Math.round(h * d);
+  syncBacking();
   requestDraw();
   pdfView.schedule();
+}
+function syncBacking() {
+  const d = dpr(), { w, h } = workSize();
+  const cw = Math.round(w * d), ch = Math.round(h * d);
+  if (canvas.width === cw && canvas.height === ch) return false;
+  canvas.width = cw;
+  canvas.height = ch;
+  return true;
+}
+function watchPixelRatio() {
+  dprQuery = matchMedia(`(resolution: ${dpr()}dppx)`);
+  dprQuery.addEventListener("change", () => {
+    resize();
+    watchPixelRatio();
+  }, { once: true });
 }
 function toPlan(e) {
   const r = canvas.getBoundingClientRect(), v = state.view;
   return { x: (e.clientX - r.left - v.ox) / v.zoom, y: (e.clientY - r.top - v.oy) / v.zoom };
 }
 var toScreen = (p) => ({ x: state.view.ox + p.x * state.view.zoom, y: state.view.oy + p.y * state.view.zoom });
+function fitZoom() {
+  const d = state.doc, { w, h } = workSize();
+  const pad = Math.min(65, Math.max(16, w * 0.06));
+  const z = Math.min(Math.max(w - pad * 2, 1) / d.width, Math.max(h - pad * 2, 1) / d.height);
+  return d.kind === "dxf" ? z : Math.min(z, 3);
+}
+function clampZoom(z) {
+  const f = state.doc ? fitZoom() : 1;
+  const [min, max] = state.doc?.kind === "dxf" ? [f / 4, f * 500] : [Math.min(MIN_ZOOM, f), MAX_ZOOM];
+  return Math.max(min, Math.min(max, z));
+}
 function fit() {
   const d = state.doc;
   if (!d) return;
   const { w, h } = workSize();
-  const pad = Math.min(65, Math.max(16, w * 0.06));
   const v = state.view;
-  v.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min((w - pad * 2) / d.width, (h - pad * 2) / d.height, 3)));
-  v.ox = (w - d.width * v.zoom) / 2;
-  v.oy = (h - d.height * v.zoom) / 2;
+  v.zoom = clampZoom(fitZoom());
+  v.ox = (w - d.width * v.zoom) / 2 - (d.x || 0) * v.zoom;
+  v.oy = (h - d.height * v.zoom) / 2 - (d.y || 0) * v.zoom;
   requestDraw();
   pdfView.schedule();
 }
 function setZoom(next, x = work.clientWidth / 2, y = work.clientHeight / 2) {
   const v = state.view;
-  next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, next));
+  next = clampZoom(next);
   const wx = (x - v.ox) / v.zoom, wy = (y - v.oy) / v.zoom;
   v.zoom = next;
   v.ox = x - wx * next;
@@ -1336,7 +1423,7 @@ function finishDraft() {
   const need = mode === "route" ? 2 : 3;
   if (state.draft.length >= need) {
     const m = addMeasurement(mode, state.draft);
-    hooks.status(`${m.name} erfasst`);
+    hooks.status(mode === "area" && measuredArea(m.points) === null ? `${m.name}: Umriss \xFCberkreuzt sich \u2013 Punkte mit \u201EAusw\xE4hlen\u201C korrigieren` : `${m.name} erfasst`);
   } else hooks.status(mode === "area" ? "Eine Fl\xE4che ben\xF6tigt mindestens drei Eckpunkte" : "Ein Verlauf ben\xF6tigt mindestens zwei Punkte");
   state.draft = [];
   hooks.draftChanged();
@@ -1373,8 +1460,9 @@ function place(p) {
   hooks.draftChanged();
   requestDraw();
 }
-function resolve(e) {
+function resolve(e, grab = { x: 0, y: 0 }) {
   let p = toPlan(e), snapped = false;
+  p = { x: p.x - grab.x, y: p.y - grab.y };
   if (e.shiftKey && state.draft.length) p = orthoConstrain(state.draft.at(-1), p);
   else if (state.doc?.snapIndex && !e.altKey) {
     const s = state.doc.snapIndex.nearest(p, 10 / state.view.zoom);
@@ -1419,8 +1507,19 @@ function bindPointer() {
       const hit = hitTest(pageData().measurements, toPlan(e), (e.pointerType === "touch" ? 18 : 10) / v.zoom);
       state.selected = hit?.id ?? null;
       hooks.selectionChanged();
-      if (hit && hit.vertex >= 0) drag = { type: "vertex", id: hit.id, index: hit.vertex, moved: false };
-      else if (!hit) pan();
+      if (hit && hit.vertex >= 0) {
+        const at = pageData().measurements.find((m) => m.id === hit.id).points[hit.vertex], p = toPlan(e);
+        drag = {
+          type: "vertex",
+          id: hit.id,
+          index: hit.vertex,
+          moved: false,
+          x: e.clientX,
+          y: e.clientY,
+          slop: e.pointerType === "touch" ? 8 : 4,
+          grab: { x: p.x - at.x, y: p.y - at.y }
+        };
+      } else if (!hit) pan();
       requestDraw();
       return;
     }
@@ -1437,7 +1536,7 @@ function bindPointer() {
       const [a, b] = [...pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       const r = canvas.getBoundingClientRect();
-      const nz = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, gesture.zoom * d / gesture.d));
+      const nz = clampZoom(gesture.zoom * d / gesture.d);
       const wx = (gesture.mx - r.left - gesture.ox) / gesture.zoom, wy = (gesture.my - r.top - gesture.oy) / gesture.zoom;
       v.zoom = nz;
       v.ox = mx - r.left - wx * nz;
@@ -1456,10 +1555,11 @@ function bindPointer() {
       const m = pageData().measurements.find((x) => x.id === drag.id);
       if (!m) return;
       if (!drag.moved) {
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < drag.slop) return;
         checkpoint();
         drag.moved = true;
       }
-      const p2 = resolve(e);
+      const p2 = resolve(e, drag.grab);
       m.points[drag.index] = { x: p2.x, y: p2.y };
       requestDraw();
       return;
@@ -1529,13 +1629,28 @@ function dot(p, color, r = 4, halo = false) {
   ctx.lineWidth = 2;
   ctx.stroke();
 }
+function areaText(pts, mpu) {
+  const a = measuredArea(pts);
+  return a === null ? "\xFCberkreuzt" : fmt(a * mpu * mpu) + " m\xB2";
+}
 function labelText(m, mpu) {
+  if (m.type === "area" && measuredArea(m.points) === null) return "\xFCberkreuzt";
   if (!mpu) return "nicht kalibriert";
-  return m.type === "area" ? fmt(polygonArea(m.points) * mpu * mpu) + " m\xB2" : fmt(pathLength(m.points) * mpu) + " m";
+  return m.type === "area" ? areaText(m.points, mpu) : fmt(pathLength(m.points) * mpu) + " m";
+}
+function strokeWithHalo(color, width) {
+  ctx.lineJoin = ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(255,255,255,.8)";
+  ctx.lineWidth = width + 3;
+  ctx.stroke();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
 }
 function draw() {
   const d = dpr(), { w, h } = workSize();
   if (!w || !h) return;
+  if (syncBacking()) pdfView.schedule();
   ctx.setTransform(d, 0, 0, d, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const doc = state.doc, v = state.view;
@@ -1560,7 +1675,7 @@ function draw() {
   else drawDemo(doc);
   ctx.restore();
   drawOverlay(w, h);
-  zl.textContent = Math.round(v.zoom * (doc.kind === "pdf" ? 96 / 72 : 1) * 100) + " %";
+  zl.textContent = Math.round((doc.kind === "dxf" ? v.zoom / fitZoom() : v.zoom * (doc.kind === "pdf" ? 96 / 72 : 1)) * 100) + " %";
 }
 function drawPdf(doc) {
   ctx.save();
@@ -1583,7 +1698,7 @@ function drawPdf(doc) {
 function drawDxf(doc, w, h) {
   const v = state.view;
   ctx.fillStyle = colors.paper;
-  ctx.fillRect(0, 0, doc.width, doc.height);
+  ctx.fillRect(doc.x, doc.y, doc.width, doc.height);
   ctx.strokeStyle = colors.dxfLine;
   ctx.lineWidth = 1 / v.zoom;
   ctx.lineJoin = "round";
@@ -1698,23 +1813,18 @@ function drawOverlay(W, H) {
     label({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, state.calPending ? "Referenz" : `Referenz ${len ? fmt(len) + " m" : ""}`.trim(), colors.cal, -34);
   }
   for (const m of pageData().measurements) {
-    const sel = m.id === state.selected, color = mcolor(m.type);
+    const sel = m.id === state.selected;
+    const color = m.type === "area" && measuredArea(m.points) === null ? colors.error : mcolor(m.type);
     if (m.type === "area") {
       pathOn(m.points, true);
       ctx.globalAlpha = sel ? 0.3 : 0.13;
       ctx.fillStyle = color;
       ctx.fill();
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = sel ? 4 : 2.5;
-      ctx.lineJoin = "round";
-      ctx.stroke();
+      strokeWithHalo(color, sel ? 4 : 2.5);
     } else {
       pathOn(m.points, false);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = sel ? 4.5 : 2.5;
-      ctx.lineJoin = ctx.lineCap = "round";
-      ctx.stroke();
+      strokeWithHalo(color, sel ? 4.5 : 2.5);
     }
     m.points.forEach((p) => dot(p, color, sel ? 6 : 3.8, sel));
     let anchor;
@@ -1743,7 +1853,7 @@ function drawOverlay(W, H) {
     state.draft.forEach((p, i) => dot(p, color, i === 0 && state.mode === "area" ? 6.5 : 4));
     if (state.hover) {
       let text;
-      if (state.mode === "area") text = mpu && state.draft.length >= 2 ? fmt(polygonArea(pts) * mpu * mpu) + " m\xB2" : "Zum Start klicken, um zu schlie\xDFen";
+      if (state.mode === "area") text = mpu && state.draft.length >= 2 ? areaText(pts, mpu) : "Zum Start klicken, um zu schlie\xDFen";
       else text = mpu ? fmt(pathLength(pts) * mpu) + " m" : state.mode === "calibrate" ? "Zweiten Punkt setzen" : "Punkt setzen";
       if (state.mode === "area" && state.draft.length < 3) text = "Punkt setzen";
       label(toScreen(state.hover), text, color);
@@ -1818,15 +1928,18 @@ function confirmDialog({ title, text, ok = "OK", cancel = "Abbrechen" }) {
   $("confirmOk").textContent = ok;
   $("confirmCancel").textContent = cancel;
   return new Promise((resolve2) => {
-    dlg.addEventListener("close", () => resolve2(dlg.returnValue === "ok"), { once: true });
-    dlg.returnValue = "cancel";
+    dlg.addEventListener("close", () => resolve2({ ok: true, cancel: false }[dlg.returnValue] ?? null), { once: true });
+    dlg.returnValue = "";
     dlg.showModal();
     $("confirmOk").focus();
   });
 }
 function describeScale(cal, doc) {
   if (!cal) return "";
-  if (doc?.kind === "pdf" && doc.unitMm) return `1 : ${Math.round(scaleFromMetresPerUnit(cal.mpu, doc.unitMm))}`;
+  if (doc?.kind === "pdf" && doc.unitMm) {
+    const n = scaleFromMetresPerUnit(cal.mpu, doc.unitMm);
+    return `1 : ${n < 10 ? fmt(n, 1).replace(",0", "") : Math.round(n)}`;
+  }
   return `1 Einheit = ${cal.mpu >= 1 ? fmt(cal.mpu, 3) + " m" : fmt(cal.mpu * 1e3, cal.mpu * 1e3 < 10 ? 2 : 1) + " mm"}`;
 }
 function updateHeader() {
@@ -1903,7 +2016,9 @@ function renderList() {
   let total = 0, totalArea = 0;
   for (const m of ms) {
     const len = m.type === "area" ? 0 : pathLength(m.points) * (mpu || 0);
-    const sqm = m.type === "area" ? polygonArea(m.points) * (mpu || 0) ** 2 : 0;
+    const units = m.type === "area" ? measuredArea(m.points) : 0;
+    const crossed = units === null;
+    const sqm = (units ?? 0) * (mpu || 0) ** 2;
     total += len;
     totalArea += sqm;
     const li = document.createElement("li");
@@ -1943,9 +2058,10 @@ function renderList() {
     body.className = "measure-body";
     body.setAttribute("aria-label", `${m.name} ausw\xE4hlen`);
     const desc = document.createElement("span");
-    desc.textContent = m.type === "area" ? `${m.points.length} Eckpunkte \xB7 Fl\xE4che` : m.type === "route" ? `${m.points.length - 1} Abschnitte \xB7 Verlauf` : "Einzelstrecke";
+    if (crossed) desc.className = "crossed";
+    desc.textContent = crossed ? "Umriss \xFCberkreuzt sich \u2013 nicht gewertet" : m.type === "area" ? `${m.points.length} Eckpunkte \xB7 Fl\xE4che` : m.type === "route" ? `${m.points.length - 1} Abschnitte \xB7 Verlauf` : "Einzelstrecke";
     const val2 = document.createElement("b");
-    val2.textContent = mpu ? m.type === "area" ? `${fmt(sqm)} m\xB2` : `${fmt(len)} m` : m.type === "area" ? "\u2014 m\xB2" : "\u2014 m";
+    val2.textContent = mpu && !crossed ? m.type === "area" ? `${fmt(sqm)} m\xB2` : `${fmt(len)} m` : m.type === "area" ? "\u2014 m\xB2" : "\u2014 m";
     body.append(desc, val2);
     body.addEventListener("click", () => {
       state.selected = m.id;
@@ -2089,27 +2205,31 @@ async function confirmDiscard() {
     ok: "Plan wechseln"
   });
 }
-async function activate(doc, { restore: restore2 = true } = {}) {
+async function activate(doc) {
+  const stored = doc.key ? loadStored(doc.key) : null;
+  const count = stored ? Object.values(stored.pages).reduce((n, p) => n + p.measurements.length, 0) : 0;
+  const hasCal = !!stored && Object.values(stored.pages).some((p) => p.cal);
+  let discard = false;
+  if (count) {
+    const answer = await confirmDialog({
+      title: "Gespeicherte Messungen gefunden",
+      text: `Zu dieser Datei ${count === 1 ? "ist 1 Messung" : `sind ${count} Messungen`} im Browser gespeichert. \u201EVerwerfen\u201C l\xF6scht den gespeicherten Stand endg\xFCltig.`,
+      ok: "Wiederherstellen",
+      cancel: "Verwerfen"
+    });
+    discard = answer === false;
+  }
   resetDocument(doc);
-  if (restore2 && doc.key) {
-    const stored = loadStored(doc.key);
-    const count = stored && Object.values(stored.pages).reduce((n, p) => n + p.measurements.length, 0);
-    if (count) {
-      const yes = await confirmDialog({
-        title: "Gespeicherte Messungen gefunden",
-        text: `Zu dieser Datei sind ${count} Messung${count === 1 ? "" : "en"} im Browser gespeichert. Wiederherstellen?`,
-        ok: "Wiederherstellen",
-        cancel: "Verwerfen"
-      });
-      if (yes) {
-        applyProject(stored);
-        clearHistory();
-      } else forgetStored(doc.key);
-    }
+  if (discard) forgetStored(doc.key);
+  else if (count || hasCal) {
+    applyProject(stored);
+    clearHistory();
   }
   setMode("pan");
   fit();
   refresh();
+  if (discard || !(count || hasCal)) return "Plan geladen";
+  return count ? "Plan geladen \u2013 Messungen wiederhergestellt" : "Plan geladen \u2013 gespeicherter Ma\xDFstab \xFCbernommen";
 }
 var loading = false;
 async function loadFile(file) {
@@ -2146,18 +2266,18 @@ async function loadFileInner(file) {
       const dxf = parseDxf(await file.text());
       await pdfView2.close();
       const cell = Math.max(dxf.width, dxf.height) / 200 || 50;
-      doc = { ...base, kind: "dxf", width: dxf.width, height: dxf.height, unitMm: dxf.unitMm, unitKind: "real", numPages: 1, dxf, snapIndex: new SnapIndex(dxf.snap, cell), meta: `DXF \xB7 ${fmtSize(file.size)}` };
+      doc = { ...base, kind: "dxf", x: dxf.x, y: dxf.y, width: dxf.width, height: dxf.height, unitMm: dxf.unitMm, unitKind: "real", numPages: 1, dxf, snapIndex: new SnapIndex(dxf.snap, cell), meta: `DXF \xB7 ${fmtSize(file.size)}` };
       const parts = [];
       if (dxf.unsupportedCount) parts.push(`${dxf.unsupportedCount} Element${dxf.unsupportedCount === 1 ? "" : "e"} nicht unterst\xFCtzt (${Object.entries(dxf.unsupported).slice(0, 6).map(([k, n]) => `${k} \xD7${n}`).join(", ")})`);
       if (dxf.paperSpace) parts.push(`${dxf.paperSpace} Papierbereichs-Element${dxf.paperSpace === 1 ? "" : "e"} ausgelassen`);
       if (dxf.hiddenByLayer) parts.push(`${dxf.hiddenByLayer} Element${dxf.hiddenByLayer === 1 ? "" : "e"} auf ausgeblendeten Layern`);
       note = parts.join(" \xB7 ");
     }
-    await activate(doc);
+    const message = await activate(doc);
     hideLoading();
     if (note) {
       showError("Plan geladen, aber unvollst\xE4ndig dargestellt: " + note + ".");
-    } else status2("Plan geladen");
+    } else status2(message);
   } catch (err) {
     console.error(err);
     hideLoading();
@@ -2172,22 +2292,27 @@ async function openDemo() {
   status2("Beispielplan geladen \u2013 kalibriere mit der bekannten Breite von 10,00 m");
 }
 async function switchPage(n) {
-  if (!state.doc || state.doc.kind !== "pdf" || n === state.page) return;
-  cancelDraft();
+  if (!state.doc || state.doc.kind !== "pdf") return;
+  if (loading) {
+    updatePageSelect();
+    return;
+  }
   showLoading(`Seite ${n} wird geladen \u2026`);
   try {
     const size = await pdfView2.setPage(n);
+    if (!size) return;
+    cancelDraft();
     state.page = n;
     state.selected = null;
     Object.assign(state.doc, size);
     fit();
     refresh();
+    hideLoading();
     status2(pageData().cal ? `Seite ${n}` : `Seite ${n} \u2013 Ma\xDFstab noch nicht festgelegt`);
   } catch (err) {
+    hideLoading();
     showError("Seite konnte nicht geladen werden: " + pdfErrorMessage(err));
     updatePageSelect();
-  } finally {
-    hideLoading();
   }
 }
 $2("pageSelect").onchange = (e) => switchPage(Number(e.target.value));
@@ -2264,7 +2389,7 @@ function applyCal(cal) {
   status2("Plan kalibriert" + (all2 ? " (alle Seiten)" : ""));
   if (calPrevMode === "calibrate") setMode("distance");
 }
-$2("calForm").addEventListener("submit", (e) => {
+$2("calForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const doc = state.doc, err = (t) => {
     $2("calError").textContent = t;
@@ -2272,6 +2397,7 @@ $2("calForm").addEventListener("submit", (e) => {
   const lenTxt = $2("actualLength").value.trim(), scTxt = $2("scaleInput").value.trim();
   if (calRef && lenTxt) {
     const v = parseDecimal(lenTxt), u = pathLength(calRef);
+    if (isAmbiguousNumber(lenTxt)) return err(`\u201E${lenTxt}\u201C ist mehrdeutig. Bitte ${fmt(v, 3).replace(/0+$/, "").replace(/,$/, "")} oder ${lenTxt.replace(".", "")} eingeben.`);
     if (!(v > 0)) return err("Bitte eine positive L\xE4nge in Metern eingeben.");
     if (!(u > 0)) return err("Die Referenzpunkte liegen aufeinander. Bitte neu kalibrieren.");
     return applyCal({ mpu: v / u, source: "ref", refLength: v, refPoints: calRef, scale: null });
@@ -2279,6 +2405,19 @@ $2("calForm").addEventListener("submit", (e) => {
   if (scTxt && doc.unitKind === "paper") {
     const s = parseScale(scTxt);
     if (!(s > 0)) return err("Bitte einen Ma\xDFstab wie 50 oder 1:50 eingeben.");
+    if (s < 5) {
+      const label = `1:${fmt(s, 3).replace(/,?0+$/, "")}`;
+      const ok = await confirmDialog({
+        title: `Ma\xDFstab ${label} \xFCbernehmen?`,
+        text: "So gro\xDFe Ma\xDFst\xE4be sind nur bei Detailzeichnungen \xFCblich. F\xFCr einen Grundriss w\xE4ren alle Messwerte falsch.",
+        ok: `${label} \xFCbernehmen`,
+        cancel: "Korrigieren"
+      });
+      if (!ok) {
+        $2("scaleInput").focus();
+        return;
+      }
+    }
     return applyCal({ mpu: metresPerUnitFromScale(doc.unitMm, s), source: "scale", scale: s, refLength: null, refPoints: null });
   }
   err(calRef ? "Bitte die tats\xE4chliche L\xE4nge der Referenz eingeben." : "Bitte einen Ma\xDFstab eingeben.");
@@ -2301,11 +2440,14 @@ $2("exportButton").onclick = () => {
     pages.push({ page: p, measurements: d.measurements, mpu: d.cal?.mpu ?? null });
     if (d.cal) scaleLabel[p] = describeScale(d.cal, doc).replace(" : ", ":");
   }
-  const { text, skipped } = buildCsv({ planName: doc.name, pages, scaleLabel });
+  const { text, skipped, crossed } = buildCsv({ planName: doc.name, pages, scaleLabel });
   const stamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
   download(new Blob([text], { type: "text/csv;charset=utf-8" }), `${safeFileName(doc.name)}_Messungen_${stamp}.csv`);
   state.dirty = false;
-  status2(skipped.length ? `CSV exportiert \u2013 Seite ${skipped.join(", ")} ohne Ma\xDFstab ausgelassen` : "CSV exportiert");
+  const notes = [];
+  if (skipped.length) notes.push(`Seite ${skipped.join(", ")} ohne Ma\xDFstab ausgelassen`);
+  if (crossed) notes.push(`${crossed} \xFCberkreuzte Fl\xE4che${crossed === 1 ? "" : "n"} nicht gewertet`);
+  status2(["CSV exportiert", ...notes].join(" \u2013 "));
 };
 $2("saveProject").onclick = () => {
   const stamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -2322,11 +2464,11 @@ $2("projectInput").onchange = async (e) => {
     const parsed = parseProject(JSON.parse(await f.text()));
     const maxPage = Math.max(0, ...Object.keys(parsed.pages).map(Number));
     if (maxPage > state.doc.numPages) throw new Error(`Das Projekt enth\xE4lt Seite ${maxPage}, der ge\xF6ffnete Plan hat nur ${state.doc.numPages}.`);
-    const same = parsed.plan.name === state.doc.name;
-    if (hasMeasurements() || !same) {
+    const same2 = parsed.plan.name === state.doc.name;
+    if (hasMeasurements() || !same2) {
       const ok = await confirmDialog({
         title: "Projekt laden?",
-        text: `${same ? "" : `Das Projekt geh\xF6rt zu \u201E${parsed.plan.name ?? "unbekannt"}\u201C, ge\xF6ffnet ist \u201E${state.doc.name}\u201C. `}Die aktuellen Messungen werden ersetzt (Strg+Z macht es r\xFCckg\xE4ngig).`,
+        text: `${same2 ? "" : `Das Projekt geh\xF6rt zu \u201E${parsed.plan.name ?? "unbekannt"}\u201C, ge\xF6ffnet ist \u201E${state.doc.name}\u201C. `}Die aktuellen Messungen werden ersetzt (Strg+Z macht es r\xFCckg\xE4ngig).`,
         ok: "Projekt laden"
       });
       if (!ok) return;

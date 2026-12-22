@@ -62,6 +62,7 @@ export class PdfView {
     this.onRaster = onRaster;   // () => void
     this.pdf = null;
     this.page = 1;
+    this.pageRequest = 0;       // zuletzt angeforderter Seitenwechsel
     this.canvas = null;         // gerenderter Ausschnitt (transparent außerhalb der Seite)
     this.raster = null;         // { x, y, width, height } in Planeinheiten
     this.revision = 0;
@@ -88,6 +89,7 @@ export class PdfView {
 
   async close() {
     this.cancel();
+    this.pageRequest++;
     this.canvas = this.raster = null;
     const old = this.pdf;
     this.pdf = null;
@@ -101,12 +103,21 @@ export class PdfView {
     this.task = null;
   }
 
-  /** Wechselt die Seite und liefert deren Größe in Planeinheiten. */
+  /**
+   * Wechselt die Seite und liefert deren Größe in Planeinheiten – oder null, wenn inzwischen
+   * eine andere Seite angefordert wurde. Bis zum Erfolg bleibt die bisherige Seite aktiv.
+   */
   async setPage(n) {
+    const request = ++this.pageRequest;
+    let page;
+    try { page = await this.pdf.getPage(n); } catch (err) {
+      if (request !== this.pageRequest) return null;
+      throw err;
+    }
+    if (request !== this.pageRequest) return null;
     this.cancel();
     this.page = n;
     this.canvas = this.raster = null;
-    const page = await this.pdf.getPage(n);
     const vp = page.getViewport({ scale: 1 });
     return { width: vp.width, height: vp.height };
   }

@@ -21,13 +21,18 @@
   --workspace: #e9edf2;
   --grid: rgba(120, 135, 160, .18);
   --scrim: rgba(28, 43, 80, .45);
-  /* Messfarben (Canvas liest diese Variablen) */
+  /* Messfarben der Liste (folgen dem Farbschema) */
   --m-distance: #273a69;
   --m-route: #0e7490;
   --m-area: #147258;
-  --m-cal: #b45309;
-  --m-label-bg: #fff;
-  --m-label-ink: #1c2b50;
+  /* Farben auf dem Plan (Canvas): Das Papier ist auch im Dunkelmodus hell, daher hier nicht überschreiben. */
+  --p-distance: #273a69;
+  --p-route: #0e7490;
+  --p-area: #147258;
+  --p-cal: #b45309;
+  --p-error: #b42318;
+  --p-label-bg: #fff;
+  --p-label-ink: #1c2b50;
   --paper: #fff;
   --dxf-line: #5b6f7a;
   --dxf-text: #3d4f5a;
@@ -58,9 +63,6 @@ html[data-theme="dark"] {
   --m-distance: #9fb2db;
   --m-route: #5fd0e6;
   --m-area: #6fd0ad;
-  --m-cal: #f0b35a;
-  --m-label-bg: #171e29;
-  --m-label-ink: #eef3ff;
   --paper: #f4f6f4;
   --dxf-line: #51636e;
   --dxf-text: #3d4f5a;
@@ -77,7 +79,7 @@ button { cursor: pointer; }
 
 /* Layout */
 .app { height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) 32px; }
-main { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; position: relative; }
+main { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; position: relative; overflow: hidden; /* sonst verbreitert die ausgelagerte Messliste mobil die Seite */ }
 
 /* Kopfzeile */
 .app-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 20px; background: var(--panel); border-top: 5px solid var(--brand); border-bottom: 1px solid var(--line); }
@@ -165,12 +167,13 @@ h2 { margin: 2px 0 0; font-size: 19px; color: var(--ink-strong); letter-spacing:
 .delete { border: 0; background: none; color: var(--muted); padding: 6px; border-radius: 6px; display: grid; place-items: center; }
 .delete:hover { color: var(--danger); background: var(--panel); }
 .measure-body { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; margin-top: 4px; padding: 6px 0 0; border: 0; background: none; text-align: left; color: var(--muted); font-size: 13px; }
-.measure-body b { font-size: 17px; color: var(--ink-strong); }
+.measure-body b { white-space: nowrap; font-size: 17px; color: var(--ink-strong); }
+.measure-body .crossed { color: var(--danger); }
 .segments { display: grid; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .segments div { display: flex; justify-content: space-between; }
-.side-footer { padding: 14px 18px 16px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--panel); display: grid; gap: 8px; }
+.side-footer { grid-template-columns: minmax(0, 1fr); padding: 14px 18px 16px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--panel); display: grid; gap: 8px; }
 .side-footer .btn { width: 100%; }
-.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .btn-row .btn { padding-inline: 8px; font-size: 13px; }
 
 footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px; background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; }
@@ -204,6 +207,7 @@ dialog label:not(.check) { display: block; font-size: 13px; font-weight: 600; co
   .brand-logo { width: 116px; }
   .head-chip { max-width: 210px; padding: 5px 10px; }
 }
+@media (min-width: 901px) and (max-width: 1100px) { .btn-row .ic { display: none; } }
 @media (max-width: 900px) {
   .app { grid-template-rows: auto minmax(0, 1fr) 32px; }
   .app-header { flex-wrap: wrap; padding: 8px 12px; row-gap: 8px; }

@@ -316,7 +316,10 @@ export function parseDxf(text) {
   const grow = (x, y) => { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; };
   for (const p of paths) for (let i = 0; i < p.pts.length; i += 2) grow(p.pts[i], p.pts[i + 1]);
   for (const t of texts) grow(t.x, t.y);
+  // pad legt den Koordinatenursprung fest und bleibt unverändert, damit gespeicherte Messungen passen.
+  // Der sichtbare Rahmen (x, y, width, height) richtet sich dagegen nur nach der Plangröße.
   const pad = Math.max(15, (maxX - minX + maxY - minY) * 0.02);
+  const margin = (maxX - minX + maxY - minY) * 0.02 || 1;
   const dx = pad - minX, dy = pad - minY;
   for (const p of paths) for (let i = 0; i < p.pts.length; i += 2) { p.pts[i] += dx; p.pts[i + 1] += dy; }
   for (const t of texts) { t.x += dx; t.y += dy; }
@@ -325,7 +328,8 @@ export function parseDxf(text) {
   const unitMm = INSUNITS_MM[Number(header.$INSUNITS ?? header['$INSUNITS'] ?? 0)] ?? null;
   return {
     paths, texts, snap,
-    width: maxX - minX + pad * 2, height: maxY - minY + pad * 2,
+    x: pad - margin, y: pad - margin,
+    width: maxX - minX + margin * 2, height: maxY - minY + margin * 2,
     unitMm,
     unsupported, unsupportedCount: Object.values(unsupported).reduce((a, b) => a + b, 0),
     paperSpace, hiddenByLayer,

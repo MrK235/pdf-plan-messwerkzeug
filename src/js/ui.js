@@ -1,6 +1,6 @@
 // Oberfläche: Messliste, Kopfzeile, Meldungen, Dialoge.
 import { state, pageData, metresPerUnit, currentCal, hasMeasurements, canUndo, canRedo, checkpoint, touch, removeMeasurement } from './store.js';
-import { fmt, dist, pathLength, polygonArea, scaleFromMetresPerUnit } from './geometry.js';
+import { fmt, dist, pathLength, measuredArea, scaleFromMetresPerUnit } from './geometry.js';
 import { requestDraw } from './canvas.js';
 
 export const $ = id => document.getElementById(id);
@@ -29,7 +29,7 @@ export function fmtSize(bytes) {
   return bytes < 1048576 ? fmt(Math.max(bytes / 1024, 0.1), 1) + ' KB' : fmt(bytes / 1048576, 1) + ' MB';
 }
 
-/** Bestätigungsdialog; liefert true bei „OK“. */
+/** Bestätigungsdialog; liefert true bei „OK“, false bei „Abbrechen“ und null bei Escape. */
 export function confirmDialog({ title, text, ok = 'OK', cancel = 'Abbrechen' }) {
   const dlg = $('confirmDialog');
   $('confirmTitle').textContent = title;
@@ -37,8 +37,8 @@ export function confirmDialog({ title, text, ok = 'OK', cancel = 'Abbrechen' }) 
   $('confirmOk').textContent = ok;
   $('confirmCancel').textContent = cancel;
   return new Promise(resolve => {
-    dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok'), { once: true });
-    dlg.returnValue = 'cancel';
+    dlg.addEventListener('close', () => resolve({ ok: true, cancel: false }[dlg.returnValue] ?? null), { once: true });
+    dlg.returnValue = '';
     dlg.showModal();
     $('confirmOk').focus();
   });
@@ -47,7 +47,10 @@ export function confirmDialog({ title, text, ok = 'OK', cancel = 'Abbrechen' }) 
 // ---- Kopfzeile -----------------------------------------------------------------
 export function describeScale(cal, doc) {
   if (!cal) return '';
-  if (doc?.kind === 'pdf' && doc.unitMm) return `1 : ${Math.round(scaleFromMetresPerUnit(cal.mpu, doc.unitMm))}`;
+  if (doc?.kind === 'pdf' && doc.unitMm) {
+    const n = scaleFromMetresPerUnit(cal.mpu, doc.unitMm);
+    return `1 : ${n < 10 ? fmt(n, 1).replace(',0', '') : Math.round(n)}`;
+  }
   return `1 Einheit = ${cal.mpu >= 1 ? fmt(cal.mpu, 3) + ' m' : fmt(cal.mpu * 1000, cal.mpu * 1000 < 10 ? 2 : 1) + ' mm'}`;
 }
 
@@ -135,7 +138,9 @@ export function renderList() {
   let total = 0, totalArea = 0;
   for (const m of ms) {
     const len = m.type === 'area' ? 0 : pathLength(m.points) * (mpu || 0);
-    const sqm = m.type === 'area' ? polygonArea(m.points) * (mpu || 0) ** 2 : 0;
+    const units = m.type === 'area' ? measuredArea(m.points) : 0;
+    const crossed = units === null;
+    const sqm = (units ?? 0) * (mpu || 0) ** 2;
     total += len; totalArea += sqm;
 
     const li = document.createElement('li');
@@ -169,9 +174,10 @@ export function renderList() {
     body.className = 'measure-body';
     body.setAttribute('aria-label', `${m.name} auswählen`);
     const desc = document.createElement('span');
-    desc.textContent = m.type === 'area' ? `${m.points.length} Eckpunkte · Fläche` : m.type === 'route' ? `${m.points.length - 1} Abschnitte · Verlauf` : 'Einzelstrecke';
+    if (crossed) desc.className = 'crossed';
+    desc.textContent = crossed ? 'Umriss überkreuzt sich – nicht gewertet' : m.type === 'area' ? `${m.points.length} Eckpunkte · Fläche` : m.type === 'route' ? `${m.points.length - 1} Abschnitte · Verlauf` : 'Einzelstrecke';
     const val = document.createElement('b');
-    val.textContent = mpu ? (m.type === 'area' ? `${fmt(sqm)} m²` : `${fmt(len)} m`) : m.type === 'area' ? '— m²' : '— m';
+    val.textContent = mpu && !crossed ? (m.type === 'area' ? `${fmt(sqm)} m²` : `${fmt(len)} m`) : m.type === 'area' ? '— m²' : '— m';
     body.append(desc, val);
     body.addEventListener('click', () => { state.selected = m.id; updateSelection(); requestDraw(); });
     li.append(top, body);

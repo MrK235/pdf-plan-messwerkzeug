@@ -15,7 +15,7 @@ Die Lizenz der eingebetteten PDF.js-Dateien liegt unter `vendor/LICENSE`.
 ## Bedienung
 
 - PDF oder DXF auf die Planfläche ziehen oder **Plan öffnen** wählen. Messungen und Maßstab werden pro Seite gespeichert, im Browser automatisch gesichert und beim erneuten Öffnen derselben Datei wiederhergestellt. **Projekt sichern/laden** schreibt bzw. liest eine JSON-Datei.
-- **Kalibrieren (K):** Zwei Punkte einer bekannten Strecke anklicken (die Referenzlinie bleibt orange sichtbar) und die echte Länge in Metern eingeben. Alternativ im Maßstabsfeld der Kopfzeile den Papiermaßstab (z. B. `1:50`, nur PDF) eingeben oder bei DXF die Zeichnungseinheit aus der Datei übernehmen. „Für alle Seiten übernehmen“ überträgt den Maßstab auf ein mehrseitiges PDF.
+- **Kalibrieren (K):** Zwei Punkte einer bekannten Strecke anklicken (die Referenzlinie bleibt orange sichtbar) und die echte Länge in Metern eingeben. Alternativ im Maßstabsfeld der Kopfzeile den Papiermaßstab (z. B. `1:50` oder `1:1.000`, nur PDF) eingeben oder bei DXF die Zeichnungseinheit aus der Datei übernehmen. „Für alle Seiten übernehmen“ überträgt den Maßstab auf ein mehrseitiges PDF.
 - **Strecke (S)**, **Verlauf (L)**, **Fläche (F):** Punkte anklicken. Verlauf und Fläche enden mit Enter, Doppelklick, **Fertig** (Touch) bzw. Klick auf den Startpunkt (Fläche). Rücktaste entfernt den letzten Punkt, Esc bricht ab. Shift rastet in 45°-Schritten ein; bei DXF rastet der Cursor auf Linienendpunkten ein (Alt schaltet das ab).
 - **Auswählen (V):** Messung anklicken, Punkte ziehen, Entf löscht. **Strg+Z / Strg+Y** machen Änderungen rückgängig bzw. stellen sie wieder her.
 - **Bewegen (H)**, Leertaste gehalten oder mittlere Maustaste verschiebt den Plan; Mausrad zoomt um den Zeiger, auf Touchgeräten zoomt/verschiebt man mit zwei Fingern. `0` passt den Plan ein.
@@ -32,7 +32,7 @@ Der Quelltext liegt in `src/` (`template.html`, `styles.css`, `js/`). `index.htm
 
 ```bash
 npm ci
-npm test        # Unit-Tests für Geometrie, CSV und DXF-Parser
+npm test        # Unit-Tests für Geometrie, CSV, DXF-Parser, Speicherung und Seitenwechsel
 npm run build   # erzeugt index.html und standalone.html
 ```
 

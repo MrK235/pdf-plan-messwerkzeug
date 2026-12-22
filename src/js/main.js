@@ -3,7 +3,7 @@ import {
   state, pageData, currentCal, hasMeasurements, onChange, resetDocument, setCalibration, removeMeasurement,
   undo, redo, clearHistory, saveNow, serialize, parseProject, applyProject, projectKeyFor, loadStored, forgetStored,
 } from './store.js';
-import { fmt, dist, pathLength, parseDecimal, parseScale, metresPerUnitFromScale, SnapIndex } from './geometry.js';
+import { fmt, dist, pathLength, parseDecimal, parseScale, metresPerUnitFromScale, isAmbiguousNumber, SnapIndex } from './geometry.js';
 import { parseDxf } from './dxf.js';
 import { buildCsv, safeFileName } from './csv.js';
 import { PdfView, pdfErrorMessage } from './pdf.js';
@@ -100,23 +100,29 @@ async function confirmDiscard() {
   });
 }
 
-async function activate(doc, { restore = true } = {}) {
-  resetDocument(doc);
-  if (restore && doc.key) {
-    const stored = loadStored(doc.key);
-    const count = stored && Object.values(stored.pages).reduce((n, p) => n + p.measurements.length, 0);
-    if (count) {
-      const yes = await ui.confirmDialog({
-        title: 'Gespeicherte Messungen gefunden',
-        text: `Zu dieser Datei sind ${count} Messung${count === 1 ? '' : 'en'} im Browser gespeichert. Wiederherstellen?`,
-        ok: 'Wiederherstellen', cancel: 'Verwerfen',
-      });
-      if (yes) { applyProject(stored); clearHistory(); } else forgetStored(doc.key);
-    }
+/** Macht den Plan zum aktuellen Dokument und stellt Gespeichertes wieder her. Liefert den Text für die Statuszeile. */
+async function activate(doc) {
+  // Erst entscheiden, dann den Zustand wechseln: Solange die Rückfrage offen ist, bleibt der gespeicherte Stand unberührt.
+  const stored = doc.key ? loadStored(doc.key) : null;
+  const count = stored ? Object.values(stored.pages).reduce((n, p) => n + p.measurements.length, 0) : 0;
+  const hasCal = !!stored && Object.values(stored.pages).some(p => p.cal);
+  let discard = false;
+  if (count) {
+    const answer = await ui.confirmDialog({
+      title: 'Gespeicherte Messungen gefunden',
+      text: `Zu dieser Datei ${count === 1 ? 'ist 1 Messung' : `sind ${count} Messungen`} im Browser gespeichert. „Verwerfen“ löscht den gespeicherten Stand endgültig.`,
+      ok: 'Wiederherstellen', cancel: 'Verwerfen',
+    });
+    discard = answer === false;   // nur ausdrücklich, nicht bei Escape
   }
+  resetDocument(doc);
+  if (discard) forgetStored(doc.key);
+  else if (count || hasCal) { applyProject(stored); clearHistory(); }
   view.setMode('pan');
   view.fit();
   refresh();
+  if (discard || !(count || hasCal)) return 'Plan geladen';
+  return count ? 'Plan geladen – Messungen wiederhergestellt' : 'Plan geladen – gespeicherter Maßstab übernommen';
 }
 
 let loading = false;
@@ -145,17 +151,17 @@ async function loadFileInner(file) {
       const dxf = parseDxf(await file.text());
       await pdfView.close();
       const cell = Math.max(dxf.width, dxf.height) / 200 || 50;
-      doc = { ...base, kind: 'dxf', width: dxf.width, height: dxf.height, unitMm: dxf.unitMm, unitKind: 'real', numPages: 1, dxf, snapIndex: new SnapIndex(dxf.snap, cell), meta: `DXF · ${ui.fmtSize(file.size)}` };
+      doc = { ...base, kind: 'dxf', x: dxf.x, y: dxf.y, width: dxf.width, height: dxf.height, unitMm: dxf.unitMm, unitKind: 'real', numPages: 1, dxf, snapIndex: new SnapIndex(dxf.snap, cell), meta: `DXF · ${ui.fmtSize(file.size)}` };
       const parts = [];
       if (dxf.unsupportedCount) parts.push(`${dxf.unsupportedCount} Element${dxf.unsupportedCount === 1 ? '' : 'e'} nicht unterstützt (${Object.entries(dxf.unsupported).slice(0, 6).map(([k, n]) => `${k} ×${n}`).join(', ')})`);
       if (dxf.paperSpace) parts.push(`${dxf.paperSpace} Papierbereichs-Element${dxf.paperSpace === 1 ? '' : 'e'} ausgelassen`);
       if (dxf.hiddenByLayer) parts.push(`${dxf.hiddenByLayer} Element${dxf.hiddenByLayer === 1 ? '' : 'e'} auf ausgeblendeten Layern`);
       note = parts.join(' · ');
     }
-    await activate(doc);
+    const message = await activate(doc);
     ui.hideLoading();
     if (note) { ui.showError('Plan geladen, aber unvollständig dargestellt: ' + note + '.'); }
-    else status('Plan geladen');
+    else status(message);
   } catch (err) {
     console.error(err);
     ui.hideLoading();
@@ -172,21 +178,25 @@ async function openDemo() {
 }
 
 async function switchPage(n) {
-  if (!state.doc || state.doc.kind !== 'pdf' || n === state.page) return;
-  view.cancelDraft();
+  if (!state.doc || state.doc.kind !== 'pdf') return;
+  if (loading) { ui.updatePageSelect(); return; }   // gerade wird ein anderer Plan geöffnet
   ui.showLoading(`Seite ${n} wird geladen …`);
   try {
     const size = await pdfView.setPage(n);
+    if (!size) return;   // inzwischen wurde eine andere Seite oder ein anderer Plan gewählt
+    view.cancelDraft();
     state.page = n;
     state.selected = null;
     Object.assign(state.doc, size);
     view.fit();
     refresh();
+    ui.hideLoading();
     status(pageData().cal ? `Seite ${n}` : `Seite ${n} – Maßstab noch nicht festgelegt`);
   } catch (err) {
+    ui.hideLoading();
     ui.showError('Seite konnte nicht geladen werden: ' + pdfErrorMessage(err));
     ui.updatePageSelect();
-  } finally { ui.hideLoading(); }
+  }
 }
 $('pageSelect').onchange = e => switchPage(Number(e.target.value));
 
@@ -259,12 +269,13 @@ function applyCal(cal) {
   if (calPrevMode === 'calibrate') view.setMode('distance');
 }
 
-$('calForm').addEventListener('submit', e => {
+$('calForm').addEventListener('submit', async e => {
   e.preventDefault();
   const doc = state.doc, err = t => { $('calError').textContent = t; };
   const lenTxt = $('actualLength').value.trim(), scTxt = $('scaleInput').value.trim();
   if (calRef && lenTxt) {
     const v = parseDecimal(lenTxt), u = pathLength(calRef);
+    if (isAmbiguousNumber(lenTxt)) return err(`„${lenTxt}“ ist mehrdeutig. Bitte ${fmt(v, 3).replace(/0+$/, '').replace(/,$/, '')} oder ${lenTxt.replace('.', '')} eingeben.`);
     if (!(v > 0)) return err('Bitte eine positive Länge in Metern eingeben.');
     if (!(u > 0)) return err('Die Referenzpunkte liegen aufeinander. Bitte neu kalibrieren.');
     return applyCal({ mpu: v / u, source: 'ref', refLength: v, refPoints: calRef, scale: null });
@@ -272,6 +283,15 @@ $('calForm').addEventListener('submit', e => {
   if (scTxt && doc.unitKind === 'paper') {
     const s = parseScale(scTxt);
     if (!(s > 0)) return err('Bitte einen Maßstab wie 50 oder 1:50 eingeben.');
+    if (s < 5) {
+      const label = `1:${fmt(s, 3).replace(/,?0+$/, '')}`;
+      const ok = await ui.confirmDialog({
+        title: `Maßstab ${label} übernehmen?`,
+        text: 'So große Maßstäbe sind nur bei Detailzeichnungen üblich. Für einen Grundriss wären alle Messwerte falsch.',
+        ok: `${label} übernehmen`, cancel: 'Korrigieren',
+      });
+      if (!ok) { $('scaleInput').focus(); return; }
+    }
     return applyCal({ mpu: metresPerUnitFromScale(doc.unitMm, s), source: 'scale', scale: s, refLength: null, refPoints: null });
   }
   err(calRef ? 'Bitte die tatsächliche Länge der Referenz eingeben.' : 'Bitte einen Maßstab eingeben.');
@@ -297,11 +317,14 @@ $('exportButton').onclick = () => {
     pages.push({ page: p, measurements: d.measurements, mpu: d.cal?.mpu ?? null });
     if (d.cal) scaleLabel[p] = ui.describeScale(d.cal, doc).replace(' : ', ':');
   }
-  const { text, skipped } = buildCsv({ planName: doc.name, pages, scaleLabel });
+  const { text, skipped, crossed } = buildCsv({ planName: doc.name, pages, scaleLabel });
   const stamp = new Date().toISOString().slice(0, 10);
   download(new Blob([text], { type: 'text/csv;charset=utf-8' }), `${safeFileName(doc.name)}_Messungen_${stamp}.csv`);
   state.dirty = false;
-  status(skipped.length ? `CSV exportiert – Seite ${skipped.join(', ')} ohne Maßstab ausgelassen` : 'CSV exportiert');
+  const notes = [];
+  if (skipped.length) notes.push(`Seite ${skipped.join(', ')} ohne Maßstab ausgelassen`);
+  if (crossed) notes.push(`${crossed} überkreuzte Fläche${crossed === 1 ? '' : 'n'} nicht gewertet`);
+  status(['CSV exportiert', ...notes].join(' – '));
 };
 
 $('saveProject').onclick = () => {

@@ -59,7 +59,7 @@ Der Darstellungsmodus folgt dem Navigator: **Auto → Hell → Dunkel**. Auto fo
 | Browser-Neustart nach Projektsicherung | Kalibrierung, Namen und Messstrecken lassen sich wiederherstellen |
 | Referenzvergleich | Farben, Schriften, Abstände und Bausteine sind anhand der MELZER-Datei sichtbar abgeglichen |
 
-## Stand (v0.3.0)
+## Stand (v0.3.1)
 
 Umgesetzt: Projektzustand pro Seite mit Autosave, JSON-Sicherung und Rückgängig/Wiederholen; Bearbeiten (Auswählen, Punkte verschieben, Löschen, Rücktaste); Kalibrierung mit sichtbarer Referenzlinie, Papiermaßstab `1:x` (PDF) und DXF-Einheit; Fang auf DXF-Endpunkte und 45°-Raster; Touch-Bedienung; DXF mit Blöcken, Bögen, Splines, Ellipsen, Text und Meldung nicht unterstützter Elemente; Quelltext in `src/` mit Build und Unit-Tests.
 
